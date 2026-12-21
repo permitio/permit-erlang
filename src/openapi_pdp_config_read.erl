@@ -5,25 +5,26 @@
 -export_type([openapi_pdp_config_read/0]).
 
 -type openapi_pdp_config_read() ::
-    #{ 'id' := openapi_u_uid:openapi_u_uid(),
-       'name' => binary(),
-       'organization_id' := openapi_u_uid:openapi_u_uid(),
-       'project_id' := openapi_u_uid:openapi_u_uid(),
-       'environment_id' := openapi_u_uid:openapi_u_uid(),
-       'client_secret' := binary()
-     }.
+    #{
+        'id' := binary(),
+        'name' => binary(),
+        'organization_id' := binary(),
+        'project_id' := binary(),
+        'environment_id' := binary(),
+        'client_secret' := binary()
+    }.
 
-encode(#{ 'id' := Id,
-          'name' := Name,
-          'organization_id' := OrganizationId,
-          'project_id' := ProjectId,
-          'environment_id' := EnvironmentId,
-          'client_secret' := ClientSecret
-        }) ->
-    #{ 'id' => Id,
-       'name' => Name,
-       'organization_id' => OrganizationId,
-       'project_id' => ProjectId,
-       'environment_id' => EnvironmentId,
-       'client_secret' => ClientSecret
-     }.
+-spec encode(openapi_pdp_config_read()) -> map().
+encode(
+    #{
+        'id' := _,
+        'organization_id' := _,
+        'project_id' := _,
+        'environment_id' := _,
+        'client_secret' := _
+    } = Value
+) ->
+    maps:with(
+        ['id', 'name', 'organization_id', 'project_id', 'environment_id', 'client_secret'],
+        Value
+    ).

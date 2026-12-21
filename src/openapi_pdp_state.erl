@@ -5,10 +5,8 @@
 -export_type([openapi_pdp_state/0]).
 
 -type openapi_pdp_state() ::
-    #{ 'api_version' := integer()
-     }.
+    #{'api_version' := integer()}.
 
-encode(#{ 'api_version' := ApiVersion
-        }) ->
-    #{ 'api_version' => ApiVersion
-     }.
+-spec encode(openapi_pdp_state()) -> map().
+encode(#{'api_version' := _} = Value) ->
+    maps:with(['api_version'], Value).

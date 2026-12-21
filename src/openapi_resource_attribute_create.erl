@@ -5,16 +5,12 @@
 -export_type([openapi_resource_attribute_create/0]).
 
 -type openapi_resource_attribute_create() ::
-    #{ 'key' := binary(),
-       'type' := openapi_attribute_type:openapi_attribute_type(),
-       'description' => binary()
-     }.
+    #{
+        'key' := binary(),
+        'type' := openapi_attribute_type:openapi_attribute_type(),
+        'description' => binary()
+    }.
 
-encode(#{ 'key' := Key,
-          'type' := Type,
-          'description' := Description
-        }) ->
-    #{ 'key' => Key,
-       'type' => Type,
-       'description' => Description
-     }.
+-spec encode(openapi_resource_attribute_create()) -> map().
+encode(#{'key' := _, 'type' := _} = Value) ->
+    maps:with(['key', 'type', 'description'], Value).

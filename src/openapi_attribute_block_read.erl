@@ -5,19 +5,13 @@
 -export_type([openapi_attribute_block_read/0]).
 
 -type openapi_attribute_block_read() ::
-    #{ 'type' := openapi_attribute_type:openapi_attribute_type(),
-       'description' => binary(),
-       'id' := openapi_u_uid:openapi_u_uid(),
-       'key' => binary()
-     }.
+    #{
+        'type' := openapi_attribute_type:openapi_attribute_type(),
+        'description' => binary(),
+        'id' := binary(),
+        'key' => binary()
+    }.
 
-encode(#{ 'type' := Type,
-          'description' := Description,
-          'id' := Id,
-          'key' := Key
-        }) ->
-    #{ 'type' => Type,
-       'description' => Description,
-       'id' => Id,
-       'key' => Key
-     }.
+-spec encode(openapi_attribute_block_read()) -> map().
+encode(#{'type' := _, 'id' := _} = Value) ->
+    maps:with(['type', 'description', 'id', 'key'], Value).

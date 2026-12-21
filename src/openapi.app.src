@@ -1,18 +1,10 @@
-{application, openapi,
- [{description, " Authorization as a service "},
-  {vsn, "0.1.0"},
-  {registered, []},
-  {applications,
-    [kernel,
-     stdlib,
-     ssl,
-     hackney,
-     ctx
-    ]},
-  {env, [{host, "localhost"}]},
-  {modules, []},
-
-  {maintainers, []},
-  {licenses, []},
-  {links, []}
+{application, openapi, [
+    {description, "Permit.io API client"},
+    {vsn, "0.1.0"},
+    {registered, []},
+    {applications, [kernel, stdlib, ssl, hackney, ctx, jsx]},
+    {env, [{config, #{}}]},
+    {modules, []},
+    {licenses, ["Apache-2.0"]},
+    {links, [{"GitHub", "https://github.com/permitio/permit-erlang"}]}
 ]}.

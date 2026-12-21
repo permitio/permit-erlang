@@ -5,28 +5,37 @@
 -export_type([openapi_webhook_read/0]).
 
 -type openapi_webhook_read() ::
-    #{ 'id' := openapi_u_uid:openapi_u_uid(),
-       'organization_id' := openapi_u_uid:openapi_u_uid(),
-       'project_id' := openapi_u_uid:openapi_u_uid(),
-       'environment_id' := openapi_u_uid:openapi_u_uid(),
-       'created_at' := openapi_date_time:openapi_date_time(),
-       'updated_at' := openapi_date_time:openapi_date_time(),
-       'url' := binary()
-     }.
+    #{
+        'id' := binary(),
+        'organization_id' := binary(),
+        'project_id' := binary(),
+        'environment_id' := binary(),
+        'created_at' := binary(),
+        'updated_at' := binary(),
+        'url' := binary()
+    }.
 
-encode(#{ 'id' := Id,
-          'organization_id' := OrganizationId,
-          'project_id' := ProjectId,
-          'environment_id' := EnvironmentId,
-          'created_at' := CreatedAt,
-          'updated_at' := UpdatedAt,
-          'url' := Url
-        }) ->
-    #{ 'id' => Id,
-       'organization_id' => OrganizationId,
-       'project_id' => ProjectId,
-       'environment_id' => EnvironmentId,
-       'created_at' => CreatedAt,
-       'updated_at' => UpdatedAt,
-       'url' => Url
-     }.
+-spec encode(openapi_webhook_read()) -> map().
+encode(
+    #{
+        'id' := _,
+        'organization_id' := _,
+        'project_id' := _,
+        'environment_id' := _,
+        'created_at' := _,
+        'updated_at' := _,
+        'url' := _
+    } = Value
+) ->
+    maps:with(
+        [
+            'id',
+            'organization_id',
+            'project_id',
+            'environment_id',
+            'created_at',
+            'updated_at',
+            'url'
+        ],
+        Value
+    ).

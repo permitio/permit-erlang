@@ -5,13 +5,11 @@
 -export_type([openapi_webhook_create/0]).
 
 -type openapi_webhook_create() ::
-    #{ 'url' := binary(),
-       'bearer_token' => binary()
-     }.
+    #{
+        'url' := binary(),
+        'bearer_token' => binary()
+    }.
 
-encode(#{ 'url' := Url,
-          'bearer_token' := BearerToken
-        }) ->
-    #{ 'url' => Url,
-       'bearer_token' => BearerToken
-     }.
+-spec encode(openapi_webhook_create()) -> map().
+encode(#{'url' := _} = Value) ->
+    maps:with(['url', 'bearer_token'], Value).

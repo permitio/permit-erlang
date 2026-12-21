@@ -4,11 +4,7 @@
 
 -export_type([openapi_elements_type/0]).
 
--type openapi_elements_type() ::
-    #{ 
-     }.
+-type openapi_elements_type() :: binary().
 
-encode(#{ 
-        }) ->
-    #{ 
-     }.
+-spec encode(binary()) -> binary().
+encode(Value) when is_binary(Value) -> Value.

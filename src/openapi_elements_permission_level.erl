@@ -4,11 +4,7 @@
 
 -export_type([openapi_elements_permission_level/0]).
 
--type openapi_elements_permission_level() ::
-    #{ 
-     }.
+-type openapi_elements_permission_level() :: map().
 
-encode(#{ 
-        }) ->
-    #{ 
-     }.
+-spec encode(map()) -> map().
+encode(Value) when is_map(Value) -> Value.

@@ -1,0 +1,20 @@
+{
+  "results": [
+    {
+      "source": {
+        "path": "rebar.cdx.json",
+        "type": "sbom"
+      },
+      "packages": [
+        {
+          "package": {
+            "name": "exampleclient",
+            "version": "1.0.0",
+            "ecosystem": "Hex",
+            "purl": "pkg:hex/exampleclient@1.0.0"
+          }
+        }
+      ]
+    }
+  ]
+}

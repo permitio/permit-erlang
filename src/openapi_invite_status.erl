@@ -4,11 +4,7 @@
 
 -export_type([openapi_invite_status/0]).
 
--type openapi_invite_status() ::
-    #{ 
-     }.
+-type openapi_invite_status() :: map().
 
-encode(#{ 
-        }) ->
-    #{ 
-     }.
+-spec encode(map()) -> map().
+encode(Value) when is_map(Value) -> Value.

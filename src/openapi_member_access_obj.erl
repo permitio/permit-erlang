@@ -4,11 +4,7 @@
 
 -export_type([openapi_member_access_obj/0]).
 
--type openapi_member_access_obj() ::
-    #{ 
-     }.
+-type openapi_member_access_obj() :: map().
 
-encode(#{ 
-        }) ->
-    #{ 
-     }.
+-spec encode(map()) -> map().
+encode(Value) when is_map(Value) -> Value.

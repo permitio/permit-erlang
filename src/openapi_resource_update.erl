@@ -5,22 +5,14 @@
 -export_type([openapi_resource_update/0]).
 
 -type openapi_resource_update() ::
-    #{ 'name' => binary(),
-       'urn' => binary(),
-       'description' => binary(),
-       'actions' => maps:map(),
-       'attributes' => maps:map()
-     }.
+    #{
+        'name' => binary(),
+        'urn' => binary(),
+        'description' => binary(),
+        'actions' => map(),
+        'attributes' => map()
+    }.
 
-encode(#{ 'name' := Name,
-          'urn' := Urn,
-          'description' := Description,
-          'actions' := Actions,
-          'attributes' := Attributes
-        }) ->
-    #{ 'name' => Name,
-       'urn' => Urn,
-       'description' => Description,
-       'actions' => Actions,
-       'attributes' => Attributes
-     }.
+-spec encode(openapi_resource_update()) -> map().
+encode(#{} = Value) ->
+    maps:with(['name', 'urn', 'description', 'actions', 'attributes'], Value).

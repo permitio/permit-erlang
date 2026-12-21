@@ -5,61 +5,60 @@
 -export_type([openapi_audit_log/0]).
 
 -type openapi_audit_log() ::
-    #{ 'id' := openapi_u_uid:openapi_u_uid(),
-       'input' => openapi_any_type:openapi_any_type(),
-       'result' => openapi_any_type:openapi_any_type(),
-       'context' => openapi_any_type:openapi_any_type(),
-       'action' := binary(),
-       'timestamp' := openapi_date_time:openapi_date_time(),
-       'query' := binary(),
-       'user_key' => binary(),
-       'user_email' => binary(),
-       'user_name' => binary(),
-       'resource_type' => binary(),
-       'tenant' => binary(),
-       'decision' => boolean(),
-       'reason' => binary(),
-       'pdp_config_id' := openapi_u_uid:openapi_u_uid(),
-       'env_id' := openapi_u_uid:openapi_u_uid(),
-       'project_id' := openapi_u_uid:openapi_u_uid(),
-       'org_id' := openapi_u_uid:openapi_u_uid()
-     }.
+    #{
+        'id' := binary(),
+        'input' => term(),
+        'result' => term(),
+        'context' => term(),
+        'action' := binary(),
+        'timestamp' := binary(),
+        'query' := binary(),
+        'user_key' => binary(),
+        'user_email' => binary(),
+        'user_name' => binary(),
+        'resource_type' => binary(),
+        'tenant' => binary(),
+        'decision' => boolean(),
+        'reason' => binary(),
+        'pdp_config_id' := binary(),
+        'env_id' := binary(),
+        'project_id' := binary(),
+        'org_id' := binary()
+    }.
 
-encode(#{ 'id' := Id,
-          'input' := Input,
-          'result' := Result,
-          'context' := Context,
-          'action' := Action,
-          'timestamp' := Timestamp,
-          'query' := Query,
-          'user_key' := UserKey,
-          'user_email' := UserEmail,
-          'user_name' := UserName,
-          'resource_type' := ResourceType,
-          'tenant' := Tenant,
-          'decision' := Decision,
-          'reason' := Reason,
-          'pdp_config_id' := PdpConfigId,
-          'env_id' := EnvId,
-          'project_id' := ProjectId,
-          'org_id' := OrgId
-        }) ->
-    #{ 'id' => Id,
-       'input' => Input,
-       'result' => Result,
-       'context' => Context,
-       'action' => Action,
-       'timestamp' => Timestamp,
-       'query' => Query,
-       'user_key' => UserKey,
-       'user_email' => UserEmail,
-       'user_name' => UserName,
-       'resource_type' => ResourceType,
-       'tenant' => Tenant,
-       'decision' => Decision,
-       'reason' => Reason,
-       'pdp_config_id' => PdpConfigId,
-       'env_id' => EnvId,
-       'project_id' => ProjectId,
-       'org_id' => OrgId
-     }.
+-spec encode(openapi_audit_log()) -> map().
+encode(
+    #{
+        'id' := _,
+        'action' := _,
+        'timestamp' := _,
+        'query' := _,
+        'pdp_config_id' := _,
+        'env_id' := _,
+        'project_id' := _,
+        'org_id' := _
+    } = Value
+) ->
+    maps:with(
+        [
+            'id',
+            'input',
+            'result',
+            'context',
+            'action',
+            'timestamp',
+            'query',
+            'user_key',
+            'user_email',
+            'user_name',
+            'resource_type',
+            'tenant',
+            'decision',
+            'reason',
+            'pdp_config_id',
+            'env_id',
+            'project_id',
+            'org_id'
+        ],
+        Value
+    ).

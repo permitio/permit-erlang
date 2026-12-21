@@ -5,13 +5,11 @@
 -export_type([openapi_pdp_state_update/0]).
 
 -type openapi_pdp_state_update() ::
-    #{ 'pdp_instance_id' := openapi_u_uid:openapi_u_uid(),
-       'state' := openapi_p_dp_state:openapi_p_dp_state()
-     }.
+    #{
+        'pdp_instance_id' := binary(),
+        'state' := openapi_pdp_state:openapi_pdp_state()
+    }.
 
-encode(#{ 'pdp_instance_id' := PdpInstanceId,
-          'state' := State
-        }) ->
-    #{ 'pdp_instance_id' => PdpInstanceId,
-       'state' => State
-     }.
+-spec encode(openapi_pdp_state_update()) -> map().
+encode(#{'pdp_instance_id' := _, 'state' := _} = Value) ->
+    maps:with(['pdp_instance_id', 'state'], Value).

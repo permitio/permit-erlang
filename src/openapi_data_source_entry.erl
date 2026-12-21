@@ -5,22 +5,14 @@
 -export_type([openapi_data_source_entry/0]).
 
 -type openapi_data_source_entry() ::
-    #{ 'url' := binary(),
-       'config' => maps:map(),
-       'topics' => list(),
-       'dst_path' => binary(),
-       'save_method' => binary()
-     }.
+    #{
+        'url' := binary(),
+        'config' => map(),
+        'topics' => list(),
+        'dst_path' => binary(),
+        'save_method' => binary()
+    }.
 
-encode(#{ 'url' := Url,
-          'config' := Config,
-          'topics' := Topics,
-          'dst_path' := DstPath,
-          'save_method' := SaveMethod
-        }) ->
-    #{ 'url' => Url,
-       'config' => Config,
-       'topics' => Topics,
-       'dst_path' => DstPath,
-       'save_method' => SaveMethod
-     }.
+-spec encode(openapi_data_source_entry()) -> map().
+encode(#{'url' := _} = Value) ->
+    maps:with(['url', 'config', 'topics', 'dst_path', 'save_method'], Value).

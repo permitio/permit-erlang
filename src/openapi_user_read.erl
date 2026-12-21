@@ -5,37 +5,36 @@
 -export_type([openapi_user_read/0]).
 
 -type openapi_user_read() ::
-    #{ 'key' := binary(),
-       'id' := openapi_u_uid:openapi_u_uid(),
-       'organization_id' := openapi_u_uid:openapi_u_uid(),
-       'project_id' := openapi_u_uid:openapi_u_uid(),
-       'environment_id' := openapi_u_uid:openapi_u_uid(),
-       'roles' => list(),
-       'email' => binary(),
-       'first_name' => binary(),
-       'last_name' => binary(),
-       'attributes' => maps:map()
-     }.
+    #{
+        'key' := binary(),
+        'id' := binary(),
+        'organization_id' := binary(),
+        'project_id' := binary(),
+        'environment_id' := binary(),
+        'roles' => list(),
+        'email' => binary(),
+        'first_name' => binary(),
+        'last_name' => binary(),
+        'attributes' => map()
+    }.
 
-encode(#{ 'key' := Key,
-          'id' := Id,
-          'organization_id' := OrganizationId,
-          'project_id' := ProjectId,
-          'environment_id' := EnvironmentId,
-          'roles' := Roles,
-          'email' := Email,
-          'first_name' := FirstName,
-          'last_name' := LastName,
-          'attributes' := Attributes
-        }) ->
-    #{ 'key' => Key,
-       'id' => Id,
-       'organization_id' => OrganizationId,
-       'project_id' => ProjectId,
-       'environment_id' => EnvironmentId,
-       'roles' => Roles,
-       'email' => Email,
-       'first_name' => FirstName,
-       'last_name' => LastName,
-       'attributes' => Attributes
-     }.
+-spec encode(openapi_user_read()) -> map().
+encode(
+    #{'key' := _, 'id' := _, 'organization_id' := _, 'project_id' := _, 'environment_id' := _} =
+        Value
+) ->
+    maps:with(
+        [
+            'key',
+            'id',
+            'organization_id',
+            'project_id',
+            'environment_id',
+            'roles',
+            'email',
+            'first_name',
+            'last_name',
+            'attributes'
+        ],
+        Value
+    ).

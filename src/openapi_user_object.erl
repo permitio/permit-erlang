@@ -5,34 +5,31 @@
 -export_type([openapi_user_object/0]).
 
 -type openapi_user_object() ::
-    #{ 'id' := openapi_u_uid:openapi_u_uid(),
-       'key' := binary(),
-       'email' => binary(),
-       'first_name' => binary(),
-       'last_name' => binary(),
-       'attributes' => maps:map(),
-       'assigned_roles' => list(),
-       'created_at' := openapi_date_time:openapi_date_time(),
-       'updated_at' := openapi_date_time:openapi_date_time()
-     }.
+    #{
+        'id' := binary(),
+        'key' := binary(),
+        'email' => binary(),
+        'first_name' => binary(),
+        'last_name' => binary(),
+        'attributes' => map(),
+        'assigned_roles' => list(),
+        'created_at' := binary(),
+        'updated_at' := binary()
+    }.
 
-encode(#{ 'id' := Id,
-          'key' := Key,
-          'email' := Email,
-          'first_name' := FirstName,
-          'last_name' := LastName,
-          'attributes' := Attributes,
-          'assigned_roles' := AssignedRoles,
-          'created_at' := CreatedAt,
-          'updated_at' := UpdatedAt
-        }) ->
-    #{ 'id' => Id,
-       'key' => Key,
-       'email' => Email,
-       'first_name' => FirstName,
-       'last_name' => LastName,
-       'attributes' => Attributes,
-       'assigned_roles' => AssignedRoles,
-       'created_at' => CreatedAt,
-       'updated_at' => UpdatedAt
-     }.
+-spec encode(openapi_user_object()) -> map().
+encode(#{'id' := _, 'key' := _, 'created_at' := _, 'updated_at' := _} = Value) ->
+    maps:with(
+        [
+            'id',
+            'key',
+            'email',
+            'first_name',
+            'last_name',
+            'attributes',
+            'assigned_roles',
+            'created_at',
+            'updated_at'
+        ],
+        Value
+    ).

@@ -5,10 +5,8 @@
 -export_type([openapi_elements_env_type_update/0]).
 
 -type openapi_elements_env_type_update() ::
-    #{ 'roles_to_levels' => maps:map()
-     }.
+    #{'roles_to_levels' => map()}.
 
-encode(#{ 'roles_to_levels' := RolesToLevels
-        }) ->
-    #{ 'roles_to_levels' => RolesToLevels
-     }.
+-spec encode(openapi_elements_env_type_update()) -> map().
+encode(#{} = Value) ->
+    maps:with(['roles_to_levels'], Value).

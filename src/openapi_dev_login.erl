@@ -5,10 +5,8 @@
 -export_type([openapi_dev_login/0]).
 
 -type openapi_dev_login() ::
-    #{ 'username' := binary()
-     }.
+    #{'username' := binary()}.
 
-encode(#{ 'username' := Username
-        }) ->
-    #{ 'username' => Username
-     }.
+-spec encode(openapi_dev_login()) -> map().
+encode(#{'username' := _} = Value) ->
+    maps:with(['username'], Value).

@@ -4,11 +4,7 @@
 
 -export_type([openapi_api_key_owner_type/0]).
 
--type openapi_api_key_owner_type() ::
-    #{ 
-     }.
+-type openapi_api_key_owner_type() :: map().
 
-encode(#{ 
-        }) ->
-    #{ 
-     }.
+-spec encode(map()) -> map().
+encode(Value) when is_map(Value) -> Value.

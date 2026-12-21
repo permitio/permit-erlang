@@ -1,0 +1,32 @@
+# Build output and development tools
+_build/
+_checkouts/
+.eunit/
+.rebar3/
+.tmp/
+.idea/
+*.beam
+*.dump
+*.log
+.DS_Store
+erl_crash.dump
+rebar3.crashdump
+
+# Workflow tooling
+node_modules/
+slack-previews/
+coverage/
+
+# Local configuration and credentials
+.env*
+!.env.example
+*.key
+*.pem
+*.p12
+*.pfx
+*.jks
+*.keystore
+*.tfstate*
+credentials*.json
+.npmrc
+.pypirc

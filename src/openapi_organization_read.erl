@@ -5,25 +5,15 @@
 -export_type([openapi_organization_read/0]).
 
 -type openapi_organization_read() ::
-    #{ 'key' := binary(),
-       'id' := openapi_u_uid:openapi_u_uid(),
-       'created_at' := openapi_date_time:openapi_date_time(),
-       'updated_at' := openapi_date_time:openapi_date_time(),
-       'name' := binary(),
-       'settings' => maps:map()
-     }.
+    #{
+        'key' := binary(),
+        'id' := binary(),
+        'created_at' := binary(),
+        'updated_at' := binary(),
+        'name' := binary(),
+        'settings' => map()
+    }.
 
-encode(#{ 'key' := Key,
-          'id' := Id,
-          'created_at' := CreatedAt,
-          'updated_at' := UpdatedAt,
-          'name' := Name,
-          'settings' := Settings
-        }) ->
-    #{ 'key' => Key,
-       'id' => Id,
-       'created_at' => CreatedAt,
-       'updated_at' => UpdatedAt,
-       'name' => Name,
-       'settings' => Settings
-     }.
+-spec encode(openapi_organization_read()) -> map().
+encode(#{'key' := _, 'id' := _, 'created_at' := _, 'updated_at' := _, 'name' := _} = Value) ->
+    maps:with(['key', 'id', 'created_at', 'updated_at', 'name', 'settings'], Value).

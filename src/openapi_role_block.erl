@@ -5,16 +5,12 @@
 -export_type([openapi_role_block/0]).
 
 -type openapi_role_block() ::
-    #{ 'description' => binary(),
-       'permissions' => list(),
-       'extends' => list()
-     }.
+    #{
+        'description' => binary(),
+        'permissions' => list(),
+        'extends' => list()
+    }.
 
-encode(#{ 'description' := Description,
-          'permissions' := Permissions,
-          'extends' := Extends
-        }) ->
-    #{ 'description' => Description,
-       'permissions' => Permissions,
-       'extends' => Extends
-     }.
+-spec encode(openapi_role_block()) -> map().
+encode(#{} = Value) ->
+    maps:with(['description', 'permissions', 'extends'], Value).

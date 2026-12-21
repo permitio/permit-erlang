@@ -5,49 +5,51 @@
 -export_type([openapi_authn_me_user_read/0]).
 
 -type openapi_authn_me_user_read() ::
-    #{ 'actor_type' => binary(),
-       'id' := openapi_u_uid:openapi_u_uid(),
-       'key' := binary(),
-       'org_id' := openapi_u_uid:openapi_u_uid(),
-       'project_id' := openapi_u_uid:openapi_u_uid(),
-       'env_id' := openapi_u_uid:openapi_u_uid(),
-       'tenant_id' := openapi_u_uid:openapi_u_uid(),
-       'email' := binary(),
-       'name' => binary(),
-       'given_name' => binary(),
-       'family_name' => binary(),
-       'picture' => binary(),
-       'is_onboarding' => boolean(),
-       'onboarding_step' => binary()
-     }.
+    #{
+        'actor_type' => binary(),
+        'id' := binary(),
+        'key' := binary(),
+        'org_id' := binary(),
+        'project_id' := binary(),
+        'env_id' := binary(),
+        'tenant_id' := binary(),
+        'email' := binary(),
+        'name' => binary(),
+        'given_name' => binary(),
+        'family_name' => binary(),
+        'picture' => binary(),
+        'is_onboarding' => boolean(),
+        'onboarding_step' => binary()
+    }.
 
-encode(#{ 'actor_type' := ActorType,
-          'id' := Id,
-          'key' := Key,
-          'org_id' := OrgId,
-          'project_id' := ProjectId,
-          'env_id' := EnvId,
-          'tenant_id' := TenantId,
-          'email' := Email,
-          'name' := Name,
-          'given_name' := GivenName,
-          'family_name' := FamilyName,
-          'picture' := Picture,
-          'is_onboarding' := IsOnboarding,
-          'onboarding_step' := OnboardingStep
-        }) ->
-    #{ 'actor_type' => ActorType,
-       'id' => Id,
-       'key' => Key,
-       'org_id' => OrgId,
-       'project_id' => ProjectId,
-       'env_id' => EnvId,
-       'tenant_id' => TenantId,
-       'email' => Email,
-       'name' => Name,
-       'given_name' => GivenName,
-       'family_name' => FamilyName,
-       'picture' => Picture,
-       'is_onboarding' => IsOnboarding,
-       'onboarding_step' => OnboardingStep
-     }.
+-spec encode(openapi_authn_me_user_read()) -> map().
+encode(
+    #{
+        'id' := _,
+        'key' := _,
+        'org_id' := _,
+        'project_id' := _,
+        'env_id' := _,
+        'tenant_id' := _,
+        'email' := _
+    } = Value
+) ->
+    maps:with(
+        [
+            'actor_type',
+            'id',
+            'key',
+            'org_id',
+            'project_id',
+            'env_id',
+            'tenant_id',
+            'email',
+            'name',
+            'given_name',
+            'family_name',
+            'picture',
+            'is_onboarding',
+            'onboarding_step'
+        ],
+        Value
+    ).

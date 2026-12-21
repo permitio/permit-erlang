@@ -4,11 +4,7 @@
 
 -export_type([openapi_programming_language/0]).
 
--type openapi_programming_language() ::
-    #{ 
-     }.
+-type openapi_programming_language() :: map().
 
-encode(#{ 
-        }) ->
-    #{ 
-     }.
+-spec encode(map()) -> map().
+encode(Value) when is_map(Value) -> Value.
