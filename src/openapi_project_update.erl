@@ -5,19 +5,13 @@
 -export_type([openapi_project_update/0]).
 
 -type openapi_project_update() ::
-    #{ 'name' => binary(),
-       'description' => binary(),
-       'settings' => maps:map(),
-       'active_policy_repo_id' => openapi_u_uid:openapi_u_uid()
-     }.
+    #{
+        'name' => binary(),
+        'description' => binary(),
+        'settings' => map(),
+        'active_policy_repo_id' => binary()
+    }.
 
-encode(#{ 'name' := Name,
-          'description' := Description,
-          'settings' := Settings,
-          'active_policy_repo_id' := ActivePolicyRepoId
-        }) ->
-    #{ 'name' => Name,
-       'description' => Description,
-       'settings' => Settings,
-       'active_policy_repo_id' => ActivePolicyRepoId
-     }.
+-spec encode(openapi_project_update()) -> map().
+encode(#{} = Value) ->
+    maps:with(['name', 'description', 'settings', 'active_policy_repo_id'], Value).

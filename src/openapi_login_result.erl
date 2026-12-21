@@ -5,19 +5,13 @@
 -export_type([openapi_login_result/0]).
 
 -type openapi_login_result() ::
-    #{ 'logged_in' := boolean(),
-       'expires_at' := integer(),
-       'active_org_id' => openapi_u_uid:openapi_u_uid(),
-       'invite_attempt' => openapi_invite_attempt_result:openapi_invite_attempt_result()
-     }.
+    #{
+        'logged_in' := boolean(),
+        'expires_at' := integer(),
+        'active_org_id' => binary(),
+        'invite_attempt' => openapi_invite_attempt_result:openapi_invite_attempt_result()
+    }.
 
-encode(#{ 'logged_in' := LoggedIn,
-          'expires_at' := ExpiresAt,
-          'active_org_id' := ActiveOrgId,
-          'invite_attempt' := InviteAttempt
-        }) ->
-    #{ 'logged_in' => LoggedIn,
-       'expires_at' => ExpiresAt,
-       'active_org_id' => ActiveOrgId,
-       'invite_attempt' => InviteAttempt
-     }.
+-spec encode(openapi_login_result()) -> map().
+encode(#{'logged_in' := _, 'expires_at' := _} = Value) ->
+    maps:with(['logged_in', 'expires_at', 'active_org_id', 'invite_attempt'], Value).

@@ -5,16 +5,12 @@
 -export_type([openapi_organization_create/0]).
 
 -type openapi_organization_create() ::
-    #{ 'key' := binary(),
-       'name' := binary(),
-       'settings' => maps:map()
-     }.
+    #{
+        'key' := binary(),
+        'name' := binary(),
+        'settings' => map()
+    }.
 
-encode(#{ 'key' := Key,
-          'name' := Name,
-          'settings' := Settings
-        }) ->
-    #{ 'key' => Key,
-       'name' => Name,
-       'settings' => Settings
-     }.
+-spec encode(openapi_organization_create()) -> map().
+encode(#{'key' := _, 'name' := _} = Value) ->
+    maps:with(['key', 'name', 'settings'], Value).

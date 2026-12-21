@@ -5,13 +5,11 @@
 -export_type([openapi_multi_invite_result/0]).
 
 -type openapi_multi_invite_result() ::
-    #{ 'success' := list(),
-       'failed' => list()
-     }.
+    #{
+        'success' := list(),
+        'failed' => list()
+    }.
 
-encode(#{ 'success' := Success,
-          'failed' := Failed
-        }) ->
-    #{ 'success' => Success,
-       'failed' => Failed
-     }.
+-spec encode(openapi_multi_invite_result()) -> map().
+encode(#{'success' := _} = Value) ->
+    maps:with(['success', 'failed'], Value).

@@ -1,0 +1,32 @@
+{
+  "results": [
+    {
+      "source": {
+        "path": "rebar.cdx.json",
+        "type": "sbom"
+      },
+      "packages": [
+        {
+          "package": {
+            "name": "exampleclient",
+            "version": "1.0.0",
+            "ecosystem": "Hex",
+            "purl": "pkg:hex/exampleclient@1.0.0"
+          },
+          "groups": [
+            {
+              "ids": ["GHSA-demo"],
+              "aliases": ["CVE-demo", "GHSA-demo"],
+              "max_severity": "8.2"
+            }
+          ],
+          "vulnerabilities": [
+            {
+              "id": "GHSA-demo"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

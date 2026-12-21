@@ -5,16 +5,12 @@
 -export_type([openapi_tenant_update/0]).
 
 -type openapi_tenant_update() ::
-    #{ 'name' => binary(),
-       'description' => binary(),
-       'attributes' => maps:map()
-     }.
+    #{
+        'name' => binary(),
+        'description' => binary(),
+        'attributes' => map()
+    }.
 
-encode(#{ 'name' := Name,
-          'description' := Description,
-          'attributes' := Attributes
-        }) ->
-    #{ 'name' => Name,
-       'description' => Description,
-       'attributes' => Attributes
-     }.
+-spec encode(openapi_tenant_update()) -> map().
+encode(#{} = Value) ->
+    maps:with(['name', 'description', 'attributes'], Value).

@@ -4,11 +4,7 @@
 
 -export_type([openapi_member_access_level/0]).
 
--type openapi_member_access_level() ::
-    #{ 
-     }.
+-type openapi_member_access_level() :: map().
 
-encode(#{ 
-        }) ->
-    #{ 
-     }.
+-spec encode(map()) -> map().
+encode(Value) when is_map(Value) -> Value.

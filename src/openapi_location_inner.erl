@@ -4,11 +4,7 @@
 
 -export_type([openapi_location_inner/0]).
 
--type openapi_location_inner() ::
-    #{ 
-     }.
+-type openapi_location_inner() :: map().
 
-encode(#{ 
-        }) ->
-    #{ 
-     }.
+-spec encode(map()) -> map().
+encode(Value) when is_map(Value) -> Value.

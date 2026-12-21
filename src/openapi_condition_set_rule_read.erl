@@ -5,37 +5,46 @@
 -export_type([openapi_condition_set_rule_read/0]).
 
 -type openapi_condition_set_rule_read() ::
-    #{ 'id' := openapi_u_uid:openapi_u_uid(),
-       'key' := binary(),
-       'user_set' := binary(),
-       'permission' := binary(),
-       'resource_set' := binary(),
-       'organization_id' := openapi_u_uid:openapi_u_uid(),
-       'project_id' := openapi_u_uid:openapi_u_uid(),
-       'environment_id' := openapi_u_uid:openapi_u_uid(),
-       'created_at' := openapi_date_time:openapi_date_time(),
-       'updated_at' := openapi_date_time:openapi_date_time()
-     }.
+    #{
+        'id' := binary(),
+        'key' := binary(),
+        'user_set' := binary(),
+        'permission' := binary(),
+        'resource_set' := binary(),
+        'organization_id' := binary(),
+        'project_id' := binary(),
+        'environment_id' := binary(),
+        'created_at' := binary(),
+        'updated_at' := binary()
+    }.
 
-encode(#{ 'id' := Id,
-          'key' := Key,
-          'user_set' := UserSet,
-          'permission' := Permission,
-          'resource_set' := ResourceSet,
-          'organization_id' := OrganizationId,
-          'project_id' := ProjectId,
-          'environment_id' := EnvironmentId,
-          'created_at' := CreatedAt,
-          'updated_at' := UpdatedAt
-        }) ->
-    #{ 'id' => Id,
-       'key' => Key,
-       'user_set' => UserSet,
-       'permission' => Permission,
-       'resource_set' => ResourceSet,
-       'organization_id' => OrganizationId,
-       'project_id' => ProjectId,
-       'environment_id' => EnvironmentId,
-       'created_at' => CreatedAt,
-       'updated_at' => UpdatedAt
-     }.
+-spec encode(openapi_condition_set_rule_read()) -> map().
+encode(
+    #{
+        'id' := _,
+        'key' := _,
+        'user_set' := _,
+        'permission' := _,
+        'resource_set' := _,
+        'organization_id' := _,
+        'project_id' := _,
+        'environment_id' := _,
+        'created_at' := _,
+        'updated_at' := _
+    } = Value
+) ->
+    maps:with(
+        [
+            'id',
+            'key',
+            'user_set',
+            'permission',
+            'resource_set',
+            'organization_id',
+            'project_id',
+            'environment_id',
+            'created_at',
+            'updated_at'
+        ],
+        Value
+    ).

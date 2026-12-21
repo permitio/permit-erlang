@@ -5,13 +5,11 @@
 -export_type([openapi_attribute_block_editable/0]).
 
 -type openapi_attribute_block_editable() ::
-    #{ 'type' := openapi_attribute_type:openapi_attribute_type(),
-       'description' => binary()
-     }.
+    #{
+        'type' := openapi_attribute_type:openapi_attribute_type(),
+        'description' => binary()
+    }.
 
-encode(#{ 'type' := Type,
-          'description' := Description
-        }) ->
-    #{ 'type' => Type,
-       'description' => Description
-     }.
+-spec encode(openapi_attribute_block_editable()) -> map().
+encode(#{'type' := _} = Value) ->
+    maps:with(['type', 'description'], Value).

@@ -5,16 +5,12 @@
 -export_type([openapi_api_key_scope_read/0]).
 
 -type openapi_api_key_scope_read() ::
-    #{ 'organization_id' := openapi_u_uid:openapi_u_uid(),
-       'project_id' => openapi_u_uid:openapi_u_uid(),
-       'environment_id' => openapi_u_uid:openapi_u_uid()
-     }.
+    #{
+        'organization_id' := binary(),
+        'project_id' => binary(),
+        'environment_id' => binary()
+    }.
 
-encode(#{ 'organization_id' := OrganizationId,
-          'project_id' := ProjectId,
-          'environment_id' := EnvironmentId
-        }) ->
-    #{ 'organization_id' => OrganizationId,
-       'project_id' => ProjectId,
-       'environment_id' => EnvironmentId
-     }.
+-spec encode(openapi_api_key_scope_read()) -> map().
+encode(#{'organization_id' := _} = Value) ->
+    maps:with(['organization_id', 'project_id', 'environment_id'], Value).

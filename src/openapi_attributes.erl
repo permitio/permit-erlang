@@ -4,11 +4,7 @@
 
 -export_type([openapi_attributes/0]).
 
--type openapi_attributes() ::
-    #{ 
-     }.
+-type openapi_attributes() :: map().
 
-encode(#{ 
-        }) ->
-    #{ 
-     }.
+-spec encode(map()) -> map().
+encode(Value) when is_map(Value) -> Value.

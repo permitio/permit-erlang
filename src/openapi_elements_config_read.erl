@@ -5,46 +5,54 @@
 -export_type([openapi_elements_config_read/0]).
 
 -type openapi_elements_config_read() ::
-    #{ 'key' := binary(),
-       'id' := openapi_u_uid:openapi_u_uid(),
-       'organization_id' := openapi_u_uid:openapi_u_uid(),
-       'project_id' := openapi_u_uid:openapi_u_uid(),
-       'environment_id' := openapi_u_uid:openapi_u_uid(),
-       'created_at' := openapi_date_time:openapi_date_time(),
-       'updated_at' := openapi_date_time:openapi_date_time(),
-       'is_active' := boolean(),
-       'name' := binary(),
-       'elements_type' := openapi_elements_type:openapi_elements_type(),
-       'settings' := maps:map(),
-       'roles_to_levels' := maps:map(),
-       'webhook' => openapi_webhook_read:openapi_webhook_read()
-     }.
+    #{
+        'key' := binary(),
+        'id' := binary(),
+        'organization_id' := binary(),
+        'project_id' := binary(),
+        'environment_id' := binary(),
+        'created_at' := binary(),
+        'updated_at' := binary(),
+        'is_active' := boolean(),
+        'name' := binary(),
+        'elements_type' := openapi_elements_type:openapi_elements_type(),
+        'settings' := map(),
+        'roles_to_levels' := map(),
+        'webhook' => openapi_webhook_read:openapi_webhook_read()
+    }.
 
-encode(#{ 'key' := Key,
-          'id' := Id,
-          'organization_id' := OrganizationId,
-          'project_id' := ProjectId,
-          'environment_id' := EnvironmentId,
-          'created_at' := CreatedAt,
-          'updated_at' := UpdatedAt,
-          'is_active' := IsActive,
-          'name' := Name,
-          'elements_type' := ElementsType,
-          'settings' := Settings,
-          'roles_to_levels' := RolesToLevels,
-          'webhook' := Webhook
-        }) ->
-    #{ 'key' => Key,
-       'id' => Id,
-       'organization_id' => OrganizationId,
-       'project_id' => ProjectId,
-       'environment_id' => EnvironmentId,
-       'created_at' => CreatedAt,
-       'updated_at' => UpdatedAt,
-       'is_active' => IsActive,
-       'name' => Name,
-       'elements_type' => ElementsType,
-       'settings' => Settings,
-       'roles_to_levels' => RolesToLevels,
-       'webhook' => Webhook
-     }.
+-spec encode(openapi_elements_config_read()) -> map().
+encode(
+    #{
+        'key' := _,
+        'id' := _,
+        'organization_id' := _,
+        'project_id' := _,
+        'environment_id' := _,
+        'created_at' := _,
+        'updated_at' := _,
+        'is_active' := _,
+        'name' := _,
+        'elements_type' := _,
+        'settings' := _,
+        'roles_to_levels' := _
+    } = Value
+) ->
+    maps:with(
+        [
+            'key',
+            'id',
+            'organization_id',
+            'project_id',
+            'environment_id',
+            'created_at',
+            'updated_at',
+            'is_active',
+            'name',
+            'elements_type',
+            'settings',
+            'roles_to_levels',
+            'webhook'
+        ],
+        Value
+    ).

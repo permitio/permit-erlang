@@ -5,40 +5,47 @@
 -export_type([openapi_tenant_read/0]).
 
 -type openapi_tenant_read() ::
-    #{ 'key' := binary(),
-       'id' := openapi_u_uid:openapi_u_uid(),
-       'organization_id' := openapi_u_uid:openapi_u_uid(),
-       'project_id' := openapi_u_uid:openapi_u_uid(),
-       'environment_id' := openapi_u_uid:openapi_u_uid(),
-       'created_at' := openapi_date_time:openapi_date_time(),
-       'updated_at' := openapi_date_time:openapi_date_time(),
-       'last_action_at' := openapi_date_time:openapi_date_time(),
-       'name' := binary(),
-       'description' => binary(),
-       'attributes' => maps:map()
-     }.
+    #{
+        'key' := binary(),
+        'id' := binary(),
+        'organization_id' := binary(),
+        'project_id' := binary(),
+        'environment_id' := binary(),
+        'created_at' := binary(),
+        'updated_at' := binary(),
+        'last_action_at' := binary(),
+        'name' := binary(),
+        'description' => binary(),
+        'attributes' => map()
+    }.
 
-encode(#{ 'key' := Key,
-          'id' := Id,
-          'organization_id' := OrganizationId,
-          'project_id' := ProjectId,
-          'environment_id' := EnvironmentId,
-          'created_at' := CreatedAt,
-          'updated_at' := UpdatedAt,
-          'last_action_at' := LastActionAt,
-          'name' := Name,
-          'description' := Description,
-          'attributes' := Attributes
-        }) ->
-    #{ 'key' => Key,
-       'id' => Id,
-       'organization_id' => OrganizationId,
-       'project_id' => ProjectId,
-       'environment_id' => EnvironmentId,
-       'created_at' => CreatedAt,
-       'updated_at' => UpdatedAt,
-       'last_action_at' => LastActionAt,
-       'name' => Name,
-       'description' => Description,
-       'attributes' => Attributes
-     }.
+-spec encode(openapi_tenant_read()) -> map().
+encode(
+    #{
+        'key' := _,
+        'id' := _,
+        'organization_id' := _,
+        'project_id' := _,
+        'environment_id' := _,
+        'created_at' := _,
+        'updated_at' := _,
+        'last_action_at' := _,
+        'name' := _
+    } = Value
+) ->
+    maps:with(
+        [
+            'key',
+            'id',
+            'organization_id',
+            'project_id',
+            'environment_id',
+            'created_at',
+            'updated_at',
+            'last_action_at',
+            'name',
+            'description',
+            'attributes'
+        ],
+        Value
+    ).

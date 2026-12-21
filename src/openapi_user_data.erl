@@ -5,13 +5,11 @@
 -export_type([openapi_user_data/0]).
 
 -type openapi_user_data() ::
-    #{ 'roleAssignments' => maps:map(),
-       'attributes' => maps:map()
-     }.
+    #{
+        'roleAssignments' => map(),
+        'attributes' => map()
+    }.
 
-encode(#{ 'roleAssignments' := RoleAssignments,
-          'attributes' := Attributes
-        }) ->
-    #{ 'roleAssignments' => RoleAssignments,
-       'attributes' => Attributes
-     }.
+-spec encode(openapi_user_data()) -> map().
+encode(#{} = Value) ->
+    maps:with(['roleAssignments', 'attributes'], Value).

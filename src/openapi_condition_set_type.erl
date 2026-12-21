@@ -4,11 +4,7 @@
 
 -export_type([openapi_condition_set_type/0]).
 
--type openapi_condition_set_type() ::
-    #{ 
-     }.
+-type openapi_condition_set_type() :: map().
 
-encode(#{ 
-        }) ->
-    #{ 
-     }.
+-spec encode(map()) -> map().
+encode(Value) when is_map(Value) -> Value.

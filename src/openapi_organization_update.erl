@@ -5,13 +5,11 @@
 -export_type([openapi_organization_update/0]).
 
 -type openapi_organization_update() ::
-    #{ 'name' => binary(),
-       'settings' => maps:map()
-     }.
+    #{
+        'name' => binary(),
+        'settings' => map()
+    }.
 
-encode(#{ 'name' := Name,
-          'settings' := Settings
-        }) ->
-    #{ 'name' => Name,
-       'settings' => Settings
-     }.
+-spec encode(openapi_organization_update()) -> map().
+encode(#{} = Value) ->
+    maps:with(['name', 'settings'], Value).

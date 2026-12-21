@@ -5,13 +5,11 @@
 -export_type([openapi_invite_attempt_result/0]).
 
 -type openapi_invite_attempt_result() ::
-    #{ 'invite_successful' => boolean(),
-       'invite_failed_reason' => binary()
-     }.
+    #{
+        'invite_successful' => boolean(),
+        'invite_failed_reason' => binary()
+    }.
 
-encode(#{ 'invite_successful' := InviteSuccessful,
-          'invite_failed_reason' := InviteFailedReason
-        }) ->
-    #{ 'invite_successful' => InviteSuccessful,
-       'invite_failed_reason' => InviteFailedReason
-     }.
+-spec encode(openapi_invite_attempt_result()) -> map().
+encode(#{} = Value) ->
+    maps:with(['invite_successful', 'invite_failed_reason'], Value).

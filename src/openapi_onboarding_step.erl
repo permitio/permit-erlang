@@ -4,11 +4,7 @@
 
 -export_type([openapi_onboarding_step/0]).
 
--type openapi_onboarding_step() ::
-    #{ 
-     }.
+-type openapi_onboarding_step() :: map().
 
-encode(#{ 
-        }) ->
-    #{ 
-     }.
+-spec encode(map()) -> map().
+encode(Value) when is_map(Value) -> Value.

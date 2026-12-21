@@ -5,10 +5,8 @@
 -export_type([openapi_elements_user_role_remove/0]).
 
 -type openapi_elements_user_role_remove() ::
-    #{ 'role' := binary()
-     }.
+    #{'role' := binary()}.
 
-encode(#{ 'role' := Role
-        }) ->
-    #{ 'role' => Role
-     }.
+-spec encode(openapi_elements_user_role_remove()) -> map().
+encode(#{'role' := _} = Value) ->
+    maps:with(['role'], Value).

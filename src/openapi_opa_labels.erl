@@ -5,13 +5,11 @@
 -export_type([openapi_opa_labels/0]).
 
 -type openapi_opa_labels() ::
-    #{ 'id' := openapi_u_uid:openapi_u_uid(),
-       'version' := binary()
-     }.
+    #{
+        'id' := binary(),
+        'version' := binary()
+    }.
 
-encode(#{ 'id' := Id,
-          'version' := Version
-        }) ->
-    #{ 'id' => Id,
-       'version' => Version
-     }.
+-spec encode(openapi_opa_labels()) -> map().
+encode(#{'id' := _, 'version' := _} = Value) ->
+    maps:with(['id', 'version'], Value).

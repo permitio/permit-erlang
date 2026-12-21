@@ -5,16 +5,12 @@
 -export_type([openapi_language_instructions/0]).
 
 -type openapi_language_instructions() ::
-    #{ 'language' := openapi_programming_language:openapi_programming_language(),
-       'label' := binary(),
-       'instructions' := binary()
-     }.
+    #{
+        'language' := openapi_programming_language:openapi_programming_language(),
+        'label' := binary(),
+        'instructions' := binary()
+    }.
 
-encode(#{ 'language' := Language,
-          'label' := Label,
-          'instructions' := Instructions
-        }) ->
-    #{ 'language' => Language,
-       'label' => Label,
-       'instructions' => Instructions
-     }.
+-spec encode(openapi_language_instructions()) -> map().
+encode(#{'language' := _, 'label' := _, 'instructions' := _} = Value) ->
+    maps:with(['language', 'label', 'instructions'], Value).

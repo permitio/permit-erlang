@@ -5,28 +5,19 @@
 -export_type([openapi_authn_me_api_key_read/0]).
 
 -type openapi_authn_me_api_key_read() ::
-    #{ 'actor_type' => binary(),
-       'id' := openapi_u_uid:openapi_u_uid(),
-       'object_type' := openapi_member_access_obj:openapi_member_access_obj(),
-       'owner_type' := openapi_a_pi_key_owner_type:openapi_a_pi_key_owner_type(),
-       'org_id' := openapi_u_uid:openapi_u_uid(),
-       'project_id' => openapi_u_uid:openapi_u_uid(),
-       'env_id' => openapi_u_uid:openapi_u_uid()
-     }.
+    #{
+        'actor_type' => binary(),
+        'id' := binary(),
+        'object_type' := openapi_member_access_obj:openapi_member_access_obj(),
+        'owner_type' := openapi_api_key_owner_type:openapi_api_key_owner_type(),
+        'org_id' := binary(),
+        'project_id' => binary(),
+        'env_id' => binary()
+    }.
 
-encode(#{ 'actor_type' := ActorType,
-          'id' := Id,
-          'object_type' := ObjectType,
-          'owner_type' := OwnerType,
-          'org_id' := OrgId,
-          'project_id' := ProjectId,
-          'env_id' := EnvId
-        }) ->
-    #{ 'actor_type' => ActorType,
-       'id' => Id,
-       'object_type' => ObjectType,
-       'owner_type' => OwnerType,
-       'org_id' => OrgId,
-       'project_id' => ProjectId,
-       'env_id' => EnvId
-     }.
+-spec encode(openapi_authn_me_api_key_read()) -> map().
+encode(#{'id' := _, 'object_type' := _, 'owner_type' := _, 'org_id' := _} = Value) ->
+    maps:with(
+        ['actor_type', 'id', 'object_type', 'owner_type', 'org_id', 'project_id', 'env_id'],
+        Value
+    ).

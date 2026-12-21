@@ -5,19 +5,13 @@
 -export_type([openapi_remote_config/0]).
 
 -type openapi_remote_config() ::
-    #{ 'opal_common' => maps:map(),
-       'opal_client' := openapi_o_pal_client:openapi_o_pal_client(),
-       'pdp' => openapi_pdp:openapi_pdp(),
-       'context' := openapi_p_dp_context:openapi_p_dp_context()
-     }.
+    #{
+        'opal_common' => map(),
+        'opal_client' := openapi_opal_client:openapi_opal_client(),
+        'pdp' => openapi_pdp:openapi_pdp(),
+        'context' := openapi_pdp_context:openapi_pdp_context()
+    }.
 
-encode(#{ 'opal_common' := OpalCommon,
-          'opal_client' := OpalClient,
-          'pdp' := Pdp,
-          'context' := Context
-        }) ->
-    #{ 'opal_common' => OpalCommon,
-       'opal_client' => OpalClient,
-       'pdp' => Pdp,
-       'context' => Context
-     }.
+-spec encode(openapi_remote_config()) -> map().
+encode(#{'opal_client' := _, 'context' := _} = Value) ->
+    maps:with(['opal_common', 'opal_client', 'pdp', 'context'], Value).

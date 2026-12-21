@@ -5,16 +5,12 @@
 -export_type([openapi_resource_action_create/0]).
 
 -type openapi_resource_action_create() ::
-    #{ 'key' := binary(),
-       'name' := binary(),
-       'description' => binary()
-     }.
+    #{
+        'key' := binary(),
+        'name' := binary(),
+        'description' => binary()
+    }.
 
-encode(#{ 'key' := Key,
-          'name' := Name,
-          'description' := Description
-        }) ->
-    #{ 'key' => Key,
-       'name' => Name,
-       'description' => Description
-     }.
+-spec encode(openapi_resource_action_create()) -> map().
+encode(#{'key' := _, 'name' := _} = Value) ->
+    maps:with(['key', 'name', 'description'], Value).

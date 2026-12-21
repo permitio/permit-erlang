@@ -5,19 +5,13 @@
 -export_type([openapi_tenant_create/0]).
 
 -type openapi_tenant_create() ::
-    #{ 'key' := binary(),
-       'name' := binary(),
-       'description' => binary(),
-       'attributes' => maps:map()
-     }.
+    #{
+        'key' := binary(),
+        'name' := binary(),
+        'description' => binary(),
+        'attributes' => map()
+    }.
 
-encode(#{ 'key' := Key,
-          'name' := Name,
-          'description' := Description,
-          'attributes' := Attributes
-        }) ->
-    #{ 'key' => Key,
-       'name' => Name,
-       'description' => Description,
-       'attributes' => Attributes
-     }.
+-spec encode(openapi_tenant_create()) -> map().
+encode(#{'key' := _, 'name' := _} = Value) ->
+    maps:with(['key', 'name', 'description', 'attributes'], Value).

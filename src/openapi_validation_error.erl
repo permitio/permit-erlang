@@ -5,16 +5,12 @@
 -export_type([openapi_validation_error/0]).
 
 -type openapi_validation_error() ::
-    #{ 'loc' := list(),
-       'msg' := binary(),
-       'type' := binary()
-     }.
+    #{
+        'loc' := list(),
+        'msg' := binary(),
+        'type' := binary()
+    }.
 
-encode(#{ 'loc' := Loc,
-          'msg' := Msg,
-          'type' := Type
-        }) ->
-    #{ 'loc' => Loc,
-       'msg' => Msg,
-       'type' => Type
-     }.
+-spec encode(openapi_validation_error()) -> map().
+encode(#{'loc' := _, 'msg' := _, 'type' := _} = Value) ->
+    maps:with(['loc', 'msg', 'type'], Value).

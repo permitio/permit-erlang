@@ -5,28 +5,18 @@
 -export_type([openapi_opa_decision_log/0]).
 
 -type openapi_opa_decision_log() ::
-    #{ 'decision_id' := openapi_u_uid:openapi_u_uid(),
-       'labels' := openapi_labels:openapi_labels(),
-       'run_id' => openapi_u_uid:openapi_u_uid(),
-       'timestamp' := openapi_date_time:openapi_date_time(),
-       'path' => binary(),
-       'input' => maps:map(),
-       'result' => maps:map()
-     }.
+    #{
+        'decision_id' := binary(),
+        'labels' := openapi_labels:openapi_labels(),
+        'run_id' => binary(),
+        'timestamp' := binary(),
+        'path' => binary(),
+        'input' => map(),
+        'result' => map()
+    }.
 
-encode(#{ 'decision_id' := DecisionId,
-          'labels' := Labels,
-          'run_id' := RunId,
-          'timestamp' := Timestamp,
-          'path' := Path,
-          'input' := Input,
-          'result' := Result
-        }) ->
-    #{ 'decision_id' => DecisionId,
-       'labels' => Labels,
-       'run_id' => RunId,
-       'timestamp' => Timestamp,
-       'path' => Path,
-       'input' => Input,
-       'result' => Result
-     }.
+-spec encode(openapi_opa_decision_log()) -> map().
+encode(#{'decision_id' := _, 'labels' := _, 'timestamp' := _} = Value) ->
+    maps:with(
+        ['decision_id', 'labels', 'run_id', 'timestamp', 'path', 'input', 'result'], Value
+    ).

@@ -5,19 +5,13 @@
 -export_type([openapi_user_update/0]).
 
 -type openapi_user_update() ::
-    #{ 'email' => binary(),
-       'first_name' => binary(),
-       'last_name' => binary(),
-       'attributes' => maps:map()
-     }.
+    #{
+        'email' => binary(),
+        'first_name' => binary(),
+        'last_name' => binary(),
+        'attributes' => map()
+    }.
 
-encode(#{ 'email' := Email,
-          'first_name' := FirstName,
-          'last_name' := LastName,
-          'attributes' := Attributes
-        }) ->
-    #{ 'email' => Email,
-       'first_name' => FirstName,
-       'last_name' => LastName,
-       'attributes' => Attributes
-     }.
+-spec encode(openapi_user_update()) -> map().
+encode(#{} = Value) ->
+    maps:with(['email', 'first_name', 'last_name', 'attributes'], Value).

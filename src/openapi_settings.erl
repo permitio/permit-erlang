@@ -4,11 +4,7 @@
 
 -export_type([openapi_settings/0]).
 
--type openapi_settings() ::
-    #{ 
-     }.
+-type openapi_settings() :: map().
 
-encode(#{ 
-        }) ->
-    #{ 
-     }.
+-spec encode(map()) -> map().
+encode(Value) when is_map(Value) -> Value.

@@ -5,10 +5,8 @@
 -export_type([openapi_add_role_permissions/0]).
 
 -type openapi_add_role_permissions() ::
-    #{ 'permissions' := list()
-     }.
+    #{'permissions' := list()}.
 
-encode(#{ 'permissions' := Permissions
-        }) ->
-    #{ 'permissions' => Permissions
-     }.
+-spec encode(openapi_add_role_permissions()) -> map().
+encode(#{'permissions' := _} = Value) ->
+    maps:with(['permissions'], Value).

@@ -5,13 +5,11 @@
 -export_type([openapi_dummy_engine_model/0]).
 
 -type openapi_dummy_engine_model() ::
-    #{ 'engine' => openapi_engine:openapi_engine(),
-       'timestamp' => openapi_date_time:openapi_date_time()
-     }.
+    #{
+        'engine' => openapi_engine:openapi_engine(),
+        'timestamp' => binary()
+    }.
 
-encode(#{ 'engine' := Engine,
-          'timestamp' := Timestamp
-        }) ->
-    #{ 'engine' => Engine,
-       'timestamp' => Timestamp
-     }.
+-spec encode(openapi_dummy_engine_model()) -> map().
+encode(#{} = Value) ->
+    maps:with(['engine', 'timestamp'], Value).

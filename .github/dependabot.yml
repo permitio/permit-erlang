@@ -1,0 +1,46 @@
+version: 2
+updates:
+  # Dependabot's Hex updater requires mix.exs. OSV scans rebar.lock in CI and on schedule.
+  - package-ecosystem: npm
+    directory: /
+    ignore:
+      # Match the pinned Node.js runtime until the workflow tools move to a new major.
+      - dependency-name: '@types/node'
+        update-types: ['version-update:semver-major']
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7, semver-major-days: 14 }
+    open-pull-requests-limit: 5
+    commit-message: { prefix: deps, prefix-development: deps-dev }
+    groups:
+      tooling:
+        dependency-type: development
+        update-types: [minor, patch]
+      minor-and-patch:
+        update-types: [minor, patch]
+      security:
+        applies-to: security-updates
+        patterns: ['*']
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 5
+    commit-message: { prefix: deps }
+    groups:
+      action-minor-and-patch:
+        update-types: [minor, patch]
+      action-security:
+        applies-to: security-updates
+        patterns: ['*']
+  - package-ecosystem: pre-commit
+    directory: /
+    schedule: { interval: weekly, day: monday }
+    cooldown: { default-days: 7 }
+    open-pull-requests-limit: 5
+    commit-message: { prefix: deps }
+    groups:
+      hook-minor-and-patch:
+        update-types: [minor, patch]
+      hook-security:
+        applies-to: security-updates
+        patterns: ['*']
