@@ -1,8 +1,8 @@
 import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
+import { InputError } from '#ci/input-error.ts';
 import type { Finding } from '#ci/pnpm-audit.ts';
 import { parseLock } from '#ci/rebar-lock.ts';
-import { InputError } from '#ci/slack.ts';
 
 function object(value: unknown): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
