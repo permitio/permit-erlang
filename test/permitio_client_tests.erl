@@ -154,6 +154,17 @@ starts_with_the_options_of_a_child_spec_test_() ->
         ]
     ].
 
+starts_with_the_functions_of_a_child_spec_test() ->
+    Self = self(),
+    #{start := {permitio, start_link, [Hidden]}} = permitio:child_spec(#{
+        api_key => fun() -> ?KEY end,
+        api_url => fun() -> "http://api.example.com" end,
+        logger => fun(Level, _) -> Self ! Level end
+    }),
+    {ok, Client} = permitio:start_link(Hidden),
+    ok = permitio:stop(Client),
+    ?assertEqual([warning], received()).
+
 start_error(Text) ->
     {error, #{
         kind => invalid_config,
@@ -327,6 +338,27 @@ takes_a_new_connection_after_the_server_closed_the_old_one_test() ->
         wait_until(fun() -> permitio_stub:open_connections(Stub) =:= 0 end),
         {ok, _} = get_user(Client),
         ?assertEqual({3, 2}, {
+            length(permitio_stub:requests(Stub)), permitio_stub:connections(Stub)
+        })
+    end).
+
+%% The process of the connection is suspended, so that it learns of the end only after it has the next
+%% request. The server did not get that request, so also a create can go to another connection.
+takes_another_connection_if_the_server_closed_this_one_unseen_test() ->
+    Plan = [[reply(), {stall, 100}, drop], reply()],
+    permitio_fixture:run(Plan, fun(Client, Stub) ->
+        {ok, _} = get_user(Client),
+        [Connection] = labelled(Client, permitio_connection),
+        true = erlang:suspend_process(Connection),
+        wait_until(fun() -> permitio_stub:open_connections(Stub) =:= 0 end),
+        {message_queue_len, Before} = process_info(Connection, message_queue_len),
+        Calls = [in_process(fun() -> create_user(Client, ~"ann") end)],
+        wait_until(fun() ->
+            process_info(Connection, message_queue_len) =:= {message_queue_len, Before + 1}
+        end),
+        true = erlang:resume_process(Connection),
+        ?assertMatch([{ok, _}], results(Calls)),
+        ?assertEqual({2, 2}, {
             length(permitio_stub:requests(Stub)), permitio_stub:connections(Stub)
         })
     end).
@@ -600,6 +632,19 @@ shows_no_secret_when_printed_test() ->
         ]
     end).
 
+shows_neither_its_state_nor_its_messages_test() ->
+    permitio_fixture:run([], fun(Client, _) ->
+        Status = io_lib:format("~tp", [sys:get_status(Client)]),
+        ?assertEqual(nomatch, string:find(Status, "127.0.0.1")),
+        ok = sys:suspend(Client),
+        Client ! ~"a message that waits",
+        ?assertEqual(
+            [{messages, []}, {dictionary, []}, {backtrace, <<>>}],
+            process_info(Client, [messages, dictionary, backtrace])
+        ),
+        ok = sys:resume(Client)
+    end).
+
 a_crash_report_shows_no_secret_test_() ->
     [
         {Title, fun() ->
@@ -700,6 +745,11 @@ collect(Seen) ->
     end.
 
 %% Helpers
+
+%% The processes with this label that the client is linked to.
+labelled(Client, Label) ->
+    {links, Links} = process_info(Client, links),
+    [Pid || Pid <- Links, is_pid(Pid), process_info(Pid, label) =:= {label, Label}].
 
 get_user(Client) ->
     permitio_call:run(Client, #{
