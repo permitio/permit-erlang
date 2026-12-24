@@ -56,8 +56,11 @@ bash .github/scripts/audit.sh "$RUNNER_TEMP/osv.json"
 ```
 
 The audit exits with 0 for a complete clean scan, 1 for findings and 2 for an incomplete scan.
-To preview security notifications offline, run `node .github/scripts/slack-previews.ts`.
-Git ignores the generated previews.
+
+The workflows post to Slack with the shared action `slack-notify` of
+[permitio/actions](https://github.com/permitio/actions). The `config` of the step says what
+the message reports. With `dry-run: true` the action posts nothing and has the message in
+its output `payload`. Do not print the message of the security scan in a public log.
 
 ## Open a pull request
 

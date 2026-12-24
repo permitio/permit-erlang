@@ -14,7 +14,6 @@ rebar3.crashdump
 
 # Workflow tooling
 node_modules/
-slack-previews/
 coverage/
 
 # Local configuration and credentials

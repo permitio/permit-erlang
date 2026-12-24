@@ -10,7 +10,7 @@ Use Erlang/OTP 29.2 and rebar3 3.28.1. See [CONTRIBUTING.md](CONTRIBUTING.md) fo
 - Review package versions and checksums in `rebar.lock` when changing `rebar.config`.
 - Keep authorization headers, API keys and raw response bodies out of logs and examples.
   Never turn untrusted JSON keys into new atoms.
-- Keep GitHub Actions pinned to verified commits with version comments. Test notification
-  behavior offline. Run `pnpm test` and
+- Keep GitHub Actions pinned to verified commits with version comments. Test Slack messages
+  with `dry-run: true` of the shared action, without a post. Run `pnpm test` and
   `node_modules/.bin/prek run --all-files` for workflow changes.
-- Keep local build products, IDE files, tooling caches and notification previews out of Git.
+- Keep local build products, IDE files and tooling caches out of Git.

@@ -4,10 +4,10 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
+import { InputError } from '#ci/input-error.ts';
 import { parseOsv } from '#ci/osv-audit.ts';
-import { InputError } from '#ci/slack.ts';
 
-const fixtures = join(import.meta.dirname, 'testdata', 'security-slack');
+const fixtures = join(import.meta.dirname, 'testdata', 'audit');
 const clean = JSON.parse(readFileSync(join(fixtures, 'osv-clean.json'), 'utf8'));
 const alert = JSON.parse(readFileSync(join(fixtures, 'osv-alert.json'), 'utf8'));
 function rebarLock(...packages: string[]): string {
