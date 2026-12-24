@@ -3,36 +3,8 @@
 %% Builds every error map. No text in it holds a credential.
 
 -export([new/3, from_reply/2, from_failure/2, unexpected/3, is_gone/1]).
--export_type([error/0, context/0, failure/0, field/0, kind/0]).
+-export_type([context/0, failure/0]).
 
--type kind() ::
-    unauthorized
-    | forbidden
-    | not_found
-    | conflict
-    | validation
-    | rate_limited
-    | server
-    | api
-    | connection
-    | timeout
-    | unexpected_response
-    | invalid_argument
-    | invalid_config
-    | closed.
--type error() :: #{
-    kind := kind(),
-    operation := binary(),
-    message := binary(),
-    status => 100..999,
-    code => binary(),
-    detail => binary(),
-    request_id => binary(),
-    fields => [field()],
-    additional_info => permitio_json:json(),
-    retry_after => non_neg_integer()
-}.
--type field() :: #{location := binary(), message := binary(), type => binary()}.
 %% What an error says about the call.
 -type context() :: #{
     operation := binary(),
@@ -67,7 +39,7 @@
 -define(UNKNOWN_PATH, ?NOTHING#{message := ~"Not Found"}).
 
 %% The text is one of the SDK, which names no value.
--spec new(kind(), Operation :: binary(), Text :: iodata()) -> error().
+-spec new(permitio:error_kind(), Operation :: binary(), Text :: iodata()) -> permitio:error().
 new(Kind, Operation, Text) ->
     #{
         kind => Kind,
@@ -76,7 +48,7 @@ new(Kind, Operation, Text) ->
     }.
 
 %% A reply whose status is not from 200 to 299.
--spec from_reply(context(), permitio_http:response()) -> error().
+-spec from_reply(context(), permitio_http:response()) -> permitio:error().
 from_reply(Context, #{status := Status} = Response) when Status < 400 ->
     Text = [
         ~"status ", integer_to_binary(Status), ~", a redirect, which the client does not follow"
@@ -109,7 +81,7 @@ from_reply(Context, #{status := Status, headers := Headers, body := Text}) ->
 
 %% A reply with a status from 200 to 299 whose content the SDK cannot use. The text says why. It can
 %% name a field of the reply.
--spec unexpected(context(), permitio_http:response(), Why :: iodata()) -> error().
+-spec unexpected(context(), permitio_http:response(), Why :: iodata()) -> permitio:error().
 unexpected(#{secrets := Secrets} = Context, #{status := Status} = Response, Why) ->
     Words = permitio_redact:text(iolist_to_binary(Why), Secrets),
     unexpected_response(Context, Response, unexpected_reply(Context, Status, Words)).
@@ -122,7 +94,7 @@ unexpected_response(Context, #{status := Status, headers := Headers}, Text) ->
     ).
 
 %% A call that ended without a reply that can be used.
--spec from_failure(context(), failure()) -> error().
+-spec from_failure(context(), failure()) -> permitio:error().
 from_failure(#{operation := Operation, limit := Limit} = Context, timeout) ->
     new(timeout, Operation, [
         ~"no complete reply from ",
