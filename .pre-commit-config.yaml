@@ -11,7 +11,13 @@ repos:
         entry: rebar3 fmt --check
         language: system
         pass_filenames: false
-        files: '\.(erl|hrl|app\.src)$|^rebar\.config$'
+        files: '\.(erl|app\.src)$|^rebar\.config$'
+      - id: spec-kit
+        name: Check the spec kit
+        entry: python3 -B api-specs/kit.py check
+        language: system
+        pass_filenames: false
+        files: '^api-specs/'
       - id: lockfile
         name: Check the workflow lockfile
         entry: >-

@@ -1,2 +1,7 @@
 [files]
-extend-exclude = ["rebar.lock", "pnpm-lock.yaml"]
+# The specs are kept as published, and the package managers write the lockfiles.
+extend-exclude = ["api-specs/specs/*.json", "rebar.lock", "pnpm-lock.yaml"]
+
+[default.extend-identifiers]
+# A misspelled JSON literal that the wire cases expect to be refused.
+truE = "truE"
