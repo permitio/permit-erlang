@@ -18,6 +18,18 @@ repos:
         language: system
         pass_filenames: false
         files: '^api-specs/'
+      - id: models
+        name: Check the generated models
+        entry: python3 -B api-specs/kit.py models --check
+        language: system
+        pass_filenames: false
+        files: '^(api-specs/|src/generated/)'
+      - id: emitter-tests
+        name: Test the emitter of the models
+        entry: python3 -B -m unittest discover -s api-specs/emitter_tests -t api-specs
+        language: system
+        pass_filenames: false
+        files: '^api-specs/'
       - id: lockfile
         name: Check the workflow lockfile
         entry: >-
