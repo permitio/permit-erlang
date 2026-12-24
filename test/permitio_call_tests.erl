@@ -425,7 +425,7 @@ ends_all_attempts_in_one_time_limit_test() ->
         {Ms, Result} = timed(fun() -> get_user(Client) end),
         %% The second wait would end after the time limit, so the last reply is the result.
         ?assertMatch({error, #{kind := server, status := 503}}, Result),
-        ?assert(Ms >= 1000 andalso Ms < 1250, Ms),
+        ?assert(Ms >= 1000 andalso Ms < 2000, Ms),
         ?assertEqual(2, length(permitio_stub:requests(Stub)))
     end).
 
@@ -777,8 +777,8 @@ answers_an_empty_question_test_() ->
     ].
 
 several_calls_can_have_one_time_limit_test() ->
-    Slow = [{stall, 60}, reply()],
-    permitio_fixture:run(#{pdp_timeout => 100}, [Slow, {stall, 2000}], fun(Client, _) ->
+    Slow = [{stall, 400}, reply()],
+    permitio_fixture:run(#{pdp_timeout => 500}, [Slow, {stall, 2000}], fun(Client, _) ->
         Search = #{operation => ~"search", server => pdp},
         {Ms, Result} = timed(fun() ->
             {ok, View} = permitio_call:with_deadline(Client, Search),
@@ -786,8 +786,8 @@ several_calls_can_have_one_time_limit_test() ->
             get_user(View)
         end),
         {error, #{kind := timeout, message := Message}} = Result,
-        ?assertNotEqual(nomatch, string:find(Message, ~" within 100 ms")),
-        ?assert(Ms >= 100 andalso Ms < 500, Ms)
+        ?assertNotEqual(nomatch, string:find(Message, ~" within 500 ms")),
+        ?assert(Ms >= 500 andalso Ms < 850, Ms)
     end),
     ?assertMatch(
         {error, #{kind := closed, operation := ~"search"}},

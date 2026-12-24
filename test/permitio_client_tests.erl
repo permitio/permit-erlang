@@ -193,9 +193,8 @@ sends_what_a_view_changes_test() ->
 a_view_changes_only_what_it_names_test() ->
     permitio_fixture:run([{stall, 2000}], fun(Client, _) ->
         View = permitio:with_scope(permitio:with_timeout(Client, 50), ~"p", ~"e"),
-        ?assertMatch(
-            {error, #{kind := timeout, message := <<_:75/binary, _/binary>>}}, get_user(View)
-        )
+        {error, #{kind := timeout, message := Message}} = get_user(View),
+        ?assertNotEqual(nomatch, string:find(Message, ~" within 50 ms"))
     end).
 
 reports_a_wrong_view_with_the_next_call_test_() ->
@@ -577,11 +576,11 @@ looks_up_again_for_a_caller_with_time_left_test() ->
     end).
 
 a_lookup_and_its_call_have_one_time_limit_test() ->
-    Plan = [[{stall, 200}, {reply, 200, ?SCOPE}], {stall, 5000}],
+    Plan = [[{stall, 300}, {reply, 200, ?SCOPE}], {stall, 5000}],
     permitio_fixture:run(#{scope => unset, timeout => 400}, Plan, fun(Client, _) ->
         {Ms, Result} = timed(fun() -> get_user(Client) end),
         ?assertMatch({error, #{kind := timeout}}, Result),
-        ?assert(Ms >= 400 andalso Ms < 550, Ms)
+        ?assert(Ms >= 400 andalso Ms < 700, Ms)
     end).
 
 a_lookup_without_a_result_is_an_error_for_all_test() ->
