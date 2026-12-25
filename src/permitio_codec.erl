@@ -215,7 +215,7 @@ read(Type, _, Path) ->
     unexpected(Path, [~"is not ", expected(Type)]).
 
 %% A model of a reply has every field. A model for both directions leaves out what is not set, so
-%% that a caller can send it back as it is.
+%% that a caller can send it back as it is. A field that is always sent has its default there.
 read_field({Key, Name, Type, Flags}, Direction, Model, Path) ->
     Required = lists:member(required, Flags),
     case Model of
@@ -227,7 +227,7 @@ read_field({Key, Name, Type, Flags}, Direction, Model, Path) ->
         #{} when Required ->
             unexpected(at(Path, Name), ~"is missing");
         #{} when Direction =:= both ->
-            [];
+            [{Key, Default} || {always, Default} <- Flags];
         #{} ->
             [{Key, default(Type, Flags, at(Path, Name))}]
     end.

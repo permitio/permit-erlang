@@ -471,6 +471,18 @@ a_model_for_both_directions_can_be_sent_as_it_was_read_test_() ->
         ]
     ].
 
+%% A request sends the same default, so what was read can still be sent as it is.
+a_field_that_is_always_sent_has_its_default_in_a_reply_test_() ->
+    Settings = #{no_direct_roles_on_object => false},
+    Name = ~"no_direct_roles_on_object",
+    Block = #{~"id" => ~"1", ~"users_with_role" => [], ~"when" => #{}},
+    [
+        {"missing", ?_assertEqual(Settings, read(role_derivation_settings, #{}))},
+        {"null", ?_assertEqual(Settings, read(role_derivation_settings, #{Name => null}))},
+        {"in another model",
+            ?_assertMatch(#{settings := Settings}, read(derived_role_block_read, Block))}
+    ].
+
 a_message_about_a_reply_says_where_the_mistake_is_test_() ->
     Tenants = [
         #{~"tenant" => ~"t", ~"status" => ~"active", ~"roles" => []},
