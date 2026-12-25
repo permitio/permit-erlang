@@ -158,7 +158,8 @@ Creates a relationship tuple. Returns the tuple, also if it exists already.
 
 A resource instance that does not exist is created too, unless it is given by its ID. If neither
 exists, the tuple needs a tenant. If one of the two exists, the other is created in the tenant of
-that one, so give that tenant or none. The returned tuple names the tenant.
+that one, so give that tenant or none. If both exist in different tenants, the call fails. The
+returned tuple names the tenant.
 
 The kind of the error is `not_found` if the two resources do not have such a relation.
 
