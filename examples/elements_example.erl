@@ -1,6 +1,7 @@
 -module(elements_example).
 -moduledoc """
-Logs a user in to Permit Elements, and reads the access requests that the user can see there.
+Logs a user in to Permit Elements, and reads the access requests that the user can see in the
+tenant of the login.
 
 The environment needs the user `alice` in the tenant `engineering`, and the Elements configuration
 `document-access`. The functions for access requests are early access.
@@ -25,7 +26,9 @@ send_to_the_browser(Url) ->
     io:format("the redirect has ~p characters~n", [string:length(Url())]).
 
 access_requests(Permit, Token) ->
-    Requests = permitio_elements:all_access_requests(Permit, ~"document-access", Token),
+    Requests = permitio_elements:all_access_requests(Permit, ~"document-access", Token, #{
+        tenant => ~"engineering"
+    }),
     case permitio_pages:to_list(Requests) of
         {ok, Found} ->
             [

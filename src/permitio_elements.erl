@@ -10,7 +10,9 @@ minor release.
 {ok, #{error := null, elements_token := Token}} =
     permitio_elements:login_as(my_permit, ~"alice", ~"acme"),
 {ok, #{items := Requests}} =
-    permitio_elements:list_access_requests(my_permit, ~"document-access", Token).
+    permitio_elements:list_access_requests(my_permit, ~"document-access", Token, #{
+        tenant => ~"acme"
+    }).
 ```
 
 `login_as/3` uses the API key of the client. The other functions act as the user who is logged in:
@@ -52,7 +54,8 @@ The options of `list_access_requests/4` and `all_access_requests/4`. All can be 
   it.
 - `role`: only the requests for this role, as its key or ID.
 - `status`: only the requests with this status, such as `~"pending"`.
-- `tenant`: only the requests in this tenant, as its key or ID.
+- `tenant`: only the requests in this tenant, as its key or ID. The client does not keep the
+  tenant that the user logged in to, so give it in each call.
 - `page`: the number of the page, from 1. `all_access_requests/4` starts there. Default: 1.
 - `per_page`: how many requests a page has, at most 100. Default: 30, and 100 for
   `all_access_requests/4`.
@@ -133,7 +136,7 @@ login_as(Client, User, Tenant) ->
 
 -doc """
 Returns the first page of the access requests that the user can see, as `list_access_requests/4`
-does.
+does without options. Use the other function to give the `tenant` of the login.
 
 Early access: the API can change, and this function with it, also in a minor release.
 """.
@@ -147,7 +150,7 @@ list_access_requests(Client, Config, ElementsToken) ->
 Returns one page of the access requests that the user can see and that the options select.
 
 A user with level 1 or 2 in the configuration sees the requests of other users too. A user with
-level 3 sees only their own.
+level 3 sees only their own. Give the tenant that the user logged in to as `tenant`.
 
 Early access: the API can change, and this function with it, also in a minor release.
 """.
@@ -160,7 +163,9 @@ list_access_requests(Client, Config, ElementsToken, Options) ->
     permitio_call:page(Client, list_access_requests_request(Config, ElementsToken, Options)).
 
 -doc """
-Returns an iterator over all access requests that the user can see. Read it with `m:permitio_pages`.
+Returns an iterator over all access requests that the user can see, as `all_access_requests/4` does
+without options. Read it with `m:permitio_pages`. Use the other function to give the `tenant` of the
+login.
 
 Early access: the API can change, and this function with it, also in a minor release.
 """.
@@ -173,8 +178,8 @@ all_access_requests(Client, Config, ElementsToken) ->
 Returns an iterator over all access requests that the user can see and that the options select. Read
 it with `m:permitio_pages`.
 
-A wrong option is an error of the first page. `list_access_requests/4` says which requests a user
-can see.
+Give the tenant that the user logged in to as `tenant`. `list_access_requests/4` says which
+requests a user can see. A wrong option is an error of the first page.
 
 Early access: the API can change, and this function with it, also in a minor release.
 """.

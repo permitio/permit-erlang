@@ -17,6 +17,24 @@ examples_run_test_() ->
      || File <- filelib:wildcard("examples/*.erl")
     ].
 
+%% The login of the wire cases is a refused one.
+elements_example_lists_in_the_tenant_of_the_login_test() ->
+    Login = #{redirect_url => ~"https://example.com", element_bearer_token => ~"elements-token"},
+    Plan = [{reply, 200, Login}, {reply, 200, #{data => []}}],
+    permitio_fixture:run(Plan, fun(Client, Stub) ->
+        ok = elements_example:run(Client),
+        Path = ~"/v2/elements/p/e/config/document-access/access_requests",
+        ?assertEqual(
+            [
+                {~"POST", ~"/v2/auth/elements_login_as", #{
+                    ~"user_id" => ~"alice", ~"tenant_id" => ~"engineering"
+                }},
+                {~"GET", <<Path/binary, "?tenant=engineering&page=1&per_page=100">>, none}
+            ],
+            permitio_fixture:sent(Stub)
+        )
+    end).
+
 each_service_has_an_example_test_() ->
     {ok, Text} = file:read_file("api-specs/ir.json"),
     #{~"operations" := Operations} = json:decode(Text),
