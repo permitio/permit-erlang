@@ -35,15 +35,15 @@ _SCALARS = {
     "any": ("json()", "any"),
 }
 _UNIONS = {"secret_texts": "permitio_proxy_configs:secret()", "texts": "[binary()]"}
-# The functions whose arguments are not the client and the required ones of the IR.
+# The functions whose arguments are not the client, the required ones of the IR and the options.
 _ARITIES = {
-    "accessRequests.all": 2,
+    "accessRequests.all": 3,
     "accessRequests.approve": 4,
     "accessRequests.cancel": 3,
     "accessRequests.create": 3,
     "accessRequests.deny": 4,
     "accessRequests.get": 3,
-    "accessRequests.list": 2,
+    "accessRequests.list": 3,
     "accessRequests.updateReviewer": 4,
     "permit.checkUrl": 4,
     "users.getAssignedRoles": 2,
@@ -69,7 +69,7 @@ def emit(ir: dict[str, Any]) -> dict[str, str]:
     for model in models:
         _check(model)
     return {
-        "src/generated/permitio_models.erl": _types_module(models, _Links(ir)),
+        "src/generated/permitio_models.erl": _types_module(models, _Texts(ir)),
         "src/generated/permitio_model_specs.erl": _specs_module(models),
     }
 
@@ -85,14 +85,18 @@ def _check(model: dict[str, Any]) -> None:
             raise ValueError(f"The codec has no rule for `refuses` of {name}.{field['name']}.")
 
 
-class _Links:
+class _Texts:
     """Turns the texts of the IR into Markdown, and their links into those of ExDoc."""
 
     def __init__(self, ir: dict[str, Any]) -> None:
+        self.changed = _changed_models(ir)
+        """The models that a call sends to change what is there."""
         self._arities = dict(_ARITIES)
         for operation in ir["operations"]:
             service = operation["service"]
             arity = 1 + sum(argument["required"] for argument in operation["arguments"])
+            # A text about a filter needs the function that takes it.
+            arity += any(parameter["source"] == "filter" for parameter in operation["query"])
             self._arities.setdefault(f"{service}.{operation['method']}", arity)
             iterator = (operation["paging"] or {}).get("iterator")
             if iterator:
@@ -119,6 +123,26 @@ class _Links:
         return model if member is None else f"`{self._fields[target]}` of {model}"
 
 
+def _changed_models(ir: dict[str, Any]) -> set[str]:
+    """Returns the models in the body of a PATCH or PUT, also those inside of another one."""
+    models = {model["name"]: model for model in ir["models"]}
+    found: set[str] = set()
+
+    def visit(kind: dict[str, Any]) -> None:
+        if kind["kind"] == "model" and kind["name"] not in found:
+            found.add(kind["name"])
+            for field in models[kind["name"]]["fields"]:
+                visit(field["type"])
+        for inner in (kind.get("items"), kind.get("values"), *kind.get("options", [])):
+            if inner:
+                visit(inner)
+
+    for operation in ir["operations"]:
+        if operation["body"] and operation["http_method"] in ("PATCH", "PUT"):
+            visit(operation["body"]["type"])
+    return found
+
+
 def _snake(name: str) -> str:
     return re.sub(r"(?<!^)([A-Z])", r"_\1", name).lower()
 
@@ -129,7 +153,7 @@ def _atom(name: str) -> str:
     return name
 
 
-def _types_module(models: list[dict[str, Any]], links: _Links) -> str:
+def _types_module(models: list[dict[str, Any]], texts: _Texts) -> str:
     names = [f"{_atom(_snake(model['name']))}/0" for model in models]
     exported = textwrap.fill(", ".join(["json/0", "json_object/0", *names]), _WIDTH - 4)
     parts = [
@@ -141,24 +165,24 @@ def _types_module(models: list[dict[str, Any]], links: _Links) -> str:
         '-doc "An object with any names, such as the attributes of a user in a request.".\n'
         "-type json_object() :: #{atom() | binary() => json()}.",
     ]
-    parts += [_enum(m, links) if m["kind"] == "enum" else _object(m, links) for m in models]
+    parts += [_enum(m, texts) if m["kind"] == "enum" else _object(m, texts) for m in models]
     return "\n\n".join(parts) + "\n"
 
 
-def _enum(model: dict[str, Any], links: _Links) -> str:
+def _enum(model: dict[str, Any], texts: _Texts) -> str:
     values = ", ".join(f"`{value}`" for value in model["values"])
     known = f"One of {values}. A reply can have a value that is newer than this list."
-    lines = [*_wrapped(links.markdown(model["doc"])), "", *_wrapped(known)]
+    lines = [*_wrapped(texts.markdown(model["doc"])), "", *_wrapped(known)]
     return f"{_doc(lines)}\n-type {_atom(_snake(model['name']))}() :: binary()."
 
 
-def _object(model: dict[str, Any], links: _Links) -> str:
-    lines = _wrapped(links.markdown(model["doc"]))
+def _object(model: dict[str, Any], texts: _Texts) -> str:
+    lines = _wrapped(texts.markdown(model["doc"]))
     if model["stage"] == "early-access":
         lines += ["", "Early access: it can change, also in a minor release."]
     lines.append("")
     for field in model["fields"]:
-        lines += _field_doc(field, model, links)
+        lines += _field_doc(field, model, texts)
     fields = ",\n".join(f"    {_field(f, model['direction'])}" for f in model["fields"])
     return f"{_doc(lines)}\n-type {_atom(_snake(model['name']))}() :: #{{\n{fields}\n}}."
 
@@ -184,24 +208,27 @@ def _wrapped(text: str, indent: str = "") -> list[str]:
     return lines
 
 
-def _field_doc(field: dict[str, Any], model: dict[str, Any], links: _Links) -> list[str]:
-    notes = [links.markdown(field["doc"]).strip()] if field["doc"] else []
+def _field_doc(field: dict[str, Any], model: dict[str, Any], texts: _Texts) -> list[str]:
+    notes = [texts.markdown(field["doc"]).strip()] if field["doc"] else []
     if notes and notes[0][-1] not in ".:!?":
         notes[0] += "."
     if model["direction"] != "reply":
-        notes += _notes_for_a_caller(field, model["name"])
+        notes += _notes_for_a_caller(field, model["name"], texts)
     text = " ".join([f"`{field['sdk_name']}`" + (":" if notes else ""), *notes])
     lines = _wrapped(text, "  ")
     return [f"- {lines[0].lstrip()}", *lines[1:]]
 
 
-def _notes_for_a_caller(field: dict[str, Any], model: str) -> list[str]:
+def _notes_for_a_caller(field: dict[str, Any], model: str, texts: _Texts) -> list[str]:
     notes = ["`null` clears it."] if field["clears"] else []
     if _is_sent_as_null(field):
         notes.append("The SDK sends `null` if it is left out.")
-    if field["default"] is not None and not field["required"]:
-        sender = "SDK sends" if (model, field["name"]) in _ALWAYS else "API uses"
-        notes.append(f"The {sender} `{json.dumps(field['default'])}` if it is left out.")
+    default = json.dumps(field["default"])
+    if (model, field["name"]) in _ALWAYS:
+        notes.append(f"The SDK sends `{default}` if it is left out.")
+    # A change can keep the old value in place of the default.
+    elif default != "null" and not field["required"] and model not in texts.changed:
+        notes.append(f"The API uses `{default}` if it is left out.")
     return notes
 
 

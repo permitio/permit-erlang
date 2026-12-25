@@ -109,7 +109,7 @@ Early access: it can change, also in a minor release.
 }.
 
 -doc """
-Returned by `permitio_access_requests:list/2` or `permitio_elements:list_access_requests/3`.
+Returned by `permitio_access_requests:list/3` or `permitio_elements:list_access_requests/4`.
 
 Early access: it can change, also in a minor release.
 
@@ -306,7 +306,7 @@ Sent by `permitio_api_keys:create/2`.
 }.
 
 -doc """
-Sent by `permitio_api_keys:list/1`.
+Sent by `permitio_api_keys:list/2`.
 
 One of `org`, `project`, `env`. A reply can have a value that is newer than this list.
 """.
@@ -480,7 +480,7 @@ A part of `t:permitio_models:audit_log_detailed_read/0`.
 }.
 
 -doc """
-Sent by `permitio_audit_logs:list/1`.
+Sent by `permitio_audit_logs:list/2`.
 
 One of `check`, `get_user_permissions`, `get_authorized_users`, `none`. A reply can have a value
 that is newer than this list.
@@ -488,7 +488,7 @@ that is newer than this list.
 -type audit_log_query_type() :: binary().
 
 -doc """
-Returned by `permitio_audit_logs:list/1`.
+Returned by `permitio_audit_logs:list/2`.
 
 - `action`
 - `context`
@@ -745,7 +745,7 @@ Sent by `permitio_condition_set_rules:create/2`.
 }.
 
 -doc """
-Returned by `permitio_condition_set_rules:create/2` or `permitio_condition_set_rules:list/1`.
+Returned by `permitio_condition_set_rules:create/2` or `permitio_condition_set_rules:list/2`.
 
 - `created_at`: Date and time when the condition set rule was created (ISO_8601 format).
 - `environment_id`: Unique id of the environment that the condition set rule belongs to.
@@ -800,7 +800,7 @@ Sent by `permitio_condition_set_rules:delete/2`.
 }.
 
 -doc """
-Sent by `permitio_condition_sets:list/1`.
+Sent by `permitio_condition_sets:list/2`.
 
 One of `userset`, `resourceset`. A reply can have a value that is newer than this list.
 """.
@@ -814,8 +814,7 @@ Sent by `permitio_condition_sets:update/3`.
   other condition holds every resource of its type. Check a list that can be empty before you
   build an `anyOf` from it.
 
-  a boolean expression that consists of multiple conditions, with and/or logic. The API uses `{}`
-  if it is left out.
+  a boolean expression that consists of multiple conditions, with and/or logic.
 - `description`: an optional longer description of the set. `null` clears it.
 - `name`: A descriptive name for the set, i.e: 'US based employees' or 'Users behind VPN'.
 - `parent_id`: Parent Condition Set. `null` clears it.
@@ -835,7 +834,7 @@ a rule that the role already has, remove the rule with one call, and add it with
 in the next. The `settings` of `t:permitio_models:derived_role_block_edit/0` of this block counts
 for all rules of the role.
 
-- `users_with_role`: the rules of the derived role. The API uses `[]` if it is left out.
+- `users_with_role`: the rules of the derived role.
 - `settings`: the settings of the derived role.
 """.
 -type derived_role_block_edit() :: #{
@@ -991,7 +990,7 @@ Early access: it can change, also in a minor release.
 
 - `elements_type`: The type of the elements interface, e.g: user management.
 - `email_notifications`: Whether to send email notifications to users using your Email Provider
-  you set. The API uses `false` if it is left out.
+  you set.
 - `name`: The name of the elements_config.
 - `roles_to_levels`: The keys are the levels `LEVEL_1`, `LEVEL_2`, `LEVEL_3`, `LEVEL_4`, `HIDDEN`
   and `UNCONFIGURED`. The values are the keys or IDs of the roles that have the level. A role that
@@ -1335,7 +1334,7 @@ Sent by `permitio_groups:create/2`.
 }.
 
 -doc """
-Returned by `permitio_groups:get/2`, `permitio_groups:list/1`, `permitio_groups:list_children/2`
+Returned by `permitio_groups:get/2`, `permitio_groups:list/2`, `permitio_groups:list_children/2`
 and 1 more.
 
 - `group_instance_key`: The key of the group without its resource type, such as `support`. A call
@@ -1524,14 +1523,12 @@ is newer than this list.
 A part of `t:permitio_models:proxy_config_update/0`.
 
 - `action`: The action to match against the request action.
-- `headers`: The headers to match against the request headers. The API uses `{}` if it is left
-  out.
+- `headers`: The headers to match against the request headers.
 - `http_method`: The HTTP method to match against the request method.
 - `priority`: The priority of the mapping rule. The higher the priority, the higher the
   precedence.
 - `resource`: The resource to match against the request resource.
-- `should_delete`: If true, this mapping rule will be deleted during update. The API uses `false`
-  if it is left out.
+- `should_delete`: If true, this mapping rule will be deleted during update.
 - `url`: The URL to match against the request URL.
 - `url_type`: The URL type to match against the request URL can be, 'regex' or none.
 """.
@@ -1607,7 +1604,7 @@ Early access: it can change, also in a minor release.
 }.
 
 -doc """
-Returned by `permitio_elements:list_operation_approvals/3`.
+Returned by `permitio_elements:list_operation_approvals/4`.
 
 Early access: it can change, also in a minor release.
 
@@ -2108,7 +2105,7 @@ Sent by `permitio_proxy_configs:update/3`.
 
   Headers injects plain headers into the request. `null` clears it.
 - `mapping_rules`: Proxy config mapping rules, with optional should_delete flag to indicate
-  deletion. The API uses `[]` if it is left out.
+  deletion.
 - `name`: The name of the proxy config, for example: 'Stripe API'.
 - `secret`: Proxy config secret is set to enable the Permit Proxy to make proxied requests to the
   backend service. Responses carry it to a caller who may update the proxy config, and as
@@ -2242,7 +2239,7 @@ Sent by `permitio_relationship_tuples:bulk_delete/2` or `permitio_relationship_t
 }.
 
 -doc """
-Returned by `permitio_relationship_tuples:list_detailed/1`.
+Returned by `permitio_relationship_tuples:list_detailed/2`.
 
 - `created_at`: Date and time when the relationship tuple was created (ISO_8601 format).
 - `environment_id`: Unique id of the environment that the relationship tuple belongs to.
@@ -2285,7 +2282,7 @@ Returned by `permitio_relationship_tuples:list_detailed/1`.
 }.
 
 -doc """
-Returned by `permitio_relationship_tuples:create/2` or `permitio_relationship_tuples:list/1`.
+Returned by `permitio_relationship_tuples:create/2` or `permitio_relationship_tuples:list/2`.
 
 - `created_at`: Date and time when the relationship tuple was created (ISO_8601 format).
 - `environment_id`: Unique id of the environment that the relationship tuple belongs to.
@@ -2341,8 +2338,8 @@ newer than this list.
 -type render_issue_code() :: binary().
 
 -doc """
-Sent by `permitio_access_requests:list/2`, `permitio_elements:list_access_requests/3` or
-`permitio_elements:list_operation_approvals/3`.
+Sent by `permitio_access_requests:list/3`, `permitio_elements:list_access_requests/4` or
+`permitio_elements:list_operation_approvals/4`.
 
 One of `pending`, `approved`, `denied`, `canceled`. A reply can have a value that is newer than
 this list.
@@ -2363,7 +2360,7 @@ list.
 Sent by `permitio_resource_actions:create/3`.
 
 - `attributes`: optional dictionary of key-value pairs that can be used to store arbitrary
-  metadata about this action. To filter a list by them, see `permitio_resource_actions:list/2`.
+  metadata about this action. To filter a list by them, see `permitio_resource_actions:list/3`.
 - `description`: An optional longer description of what this action represents in your system.
 - `key`: A URL-friendly name of the action (i.e: slug). You will be able to query later using this
   key instead of the id (UUID) of the action.
@@ -2382,7 +2379,7 @@ Sent by `permitio_resource_action_groups:create/3`.
 - `actions`: The API uses `[]` if it is left out.
 - `attributes`: optional dictionary of key-value pairs that can be used to store arbitrary
   metadata about this action group. To filter a list by them, see
-  `permitio_resource_action_groups:list/2`.
+  `permitio_resource_action_groups:list/3`.
 - `description`: An optional longer description of what this action group represents in your
   system.
 - `key`: A URL-friendly name of the action group (i.e: slug). You will be able to query later
@@ -2399,12 +2396,12 @@ Sent by `permitio_resource_action_groups:create/3`.
 
 -doc """
 Returned by `permitio_resource_action_groups:create/3`, `permitio_resource_action_groups:get/3`,
-`permitio_resource_action_groups:list/2` and 1 more.
+`permitio_resource_action_groups:list/3` and 1 more.
 
 - `actions`
 - `attributes`: optional dictionary of key-value pairs that can be used to store arbitrary
   metadata about this action group. To filter a list by them, see
-  `permitio_resource_action_groups:list/2`.
+  `permitio_resource_action_groups:list/3`.
 - `created_at`: Date and time when the action group was created (ISO_8601 format).
 - `description`: An optional longer description of what this action group represents in your
   system.
@@ -2436,10 +2433,10 @@ Returned by `permitio_resource_action_groups:create/3`, `permitio_resource_actio
 -doc """
 Sent by `permitio_resource_action_groups:update/4`.
 
-- `actions`: The API uses `[]` if it is left out.
+- `actions`
 - `attributes`: optional dictionary of key-value pairs that can be used to store arbitrary
   metadata about this action group. To filter a list by them, see
-  `permitio_resource_action_groups:list/2`. `null` clears it.
+  `permitio_resource_action_groups:list/3`. `null` clears it.
 - `description`: An optional longer description of what this action group represents in your
   system. `null` clears it.
 - `name`: The name of the action group.
@@ -2453,10 +2450,10 @@ Sent by `permitio_resource_action_groups:update/4`.
 
 -doc """
 Returned by `permitio_resource_actions:create/3`, `permitio_resource_actions:get/3`,
-`permitio_resource_actions:list/2` and 1 more.
+`permitio_resource_actions:list/3` and 1 more.
 
 - `attributes`: optional dictionary of key-value pairs that can be used to store arbitrary
-  metadata about this action. To filter a list by them, see `permitio_resource_actions:list/2`.
+  metadata about this action. To filter a list by them, see `permitio_resource_actions:list/3`.
 - `created_at`: Date and time when the action was created (ISO_8601 format).
 - `description`: An optional longer description of what this action represents in your system.
 - `environment_id`: Unique id of the environment that the action belongs to.
@@ -2489,7 +2486,7 @@ Returned by `permitio_resource_actions:create/3`, `permitio_resource_actions:get
 Sent by `permitio_resource_actions:update/4`.
 
 - `attributes`: optional dictionary of key-value pairs that can be used to store arbitrary
-  metadata about this action. To filter a list by them, see `permitio_resource_actions:list/2`.
+  metadata about this action. To filter a list by them, see `permitio_resource_actions:list/3`.
   `null` clears it.
 - `description`: An optional longer description of what this action represents in your system.
   `null` clears it.
@@ -2582,7 +2579,7 @@ Sent by `permitio_resources:create/2`.
 - `roles`: Roles defined on this resource. The key is the role name, and the value contains the
   role properties such as granted permissions, base roles, etc.
 - `type_attributes`: optional dictionary of key-value pairs that can be used to store arbitrary
-  metadata about this resource. To filter a list by them, see `permitio_resources:list/1`.
+  metadata about this resource. To filter a list by them, see `permitio_resources:list/2`.
 - `urn`: The \[URN\](https://en.wikipedia.org/wiki/Uniform_Resource_Name) (Uniform Resource Name)
   of the resource.
 """.
@@ -2602,7 +2599,7 @@ Sent by `permitio_resources:create/2`.
 Sent by `permitio_resource_instances:bulk_replace/2` or `permitio_resource_instances:create/2`.
 
 - `attributes`: Arbitrary resource attributes that will be used to enforce attribute-based access
-  control policies. The API uses `{}` if it is left out.
+  control policies.
 - `key`: A unique identifier by which Permit will identify the resource instance for permission
   checks. You will later pass this identifier to the `permit.check()` API. A key can be anything:
   for example the resource db id, a url slug, a UUID or anything else as long as it's unique on
@@ -2620,7 +2617,7 @@ Sent by `permitio_resource_instances:bulk_replace/2` or `permitio_resource_insta
 }.
 
 -doc """
-Returned by `permitio_resource_instances:list_detailed/1`.
+Returned by `permitio_resource_instances:list_detailed/2`.
 
 - `attributes`: Arbitrary resource attributes that will be used to enforce attribute-based access
   control policies.
@@ -2660,7 +2657,7 @@ Returned by `permitio_resource_instances:list_detailed/1`.
 
 -doc """
 Returned by `permitio_resource_instances:create/2`, `permitio_resource_instances:get/2`,
-`permitio_resource_instances:list/1` and 1 more.
+`permitio_resource_instances:list/2` and 1 more.
 
 - `attributes`: Arbitrary resource attributes that will be used to enforce attribute-based access
   control policies.
@@ -2722,14 +2719,14 @@ A part of `t:permitio_models:relationship_tuple_detailed_read/0`.
 Sent by `permitio_resource_instances:update/3`.
 
 - `attributes`: Arbitrary resource attributes that will be used to enforce attribute-based access
-  control policies. `null` clears it. The API uses `{}` if it is left out.
+  control policies. `null` clears it.
 """.
 -type resource_instance_update() :: #{
     attributes => json_object() | permitio:hidden(json_object()) | null
 }.
 
 -doc """
-Returned by `permitio_resources:create/2`, `permitio_resources:get/2`, `permitio_resources:list/1`
+Returned by `permitio_resources:create/2`, `permitio_resources:get/2`, `permitio_resources:list/2`
 and 2 more.
 
 - `action_groups`
@@ -2751,7 +2748,7 @@ and 2 more.
 - `roles`: Roles defined on this resource. The key is the role name, and the value contains the
   role properties such as granted permissions, etc.
 - `type_attributes`: optional dictionary of key-value pairs that can be used to store arbitrary
-  metadata about this resource. To filter a list by them, see `permitio_resources:list/1`.
+  metadata about this resource. To filter a list by them, see `permitio_resources:list/2`.
 - `updated_at`: Date and time when the resource was last updated/modified (ISO_8601 format).
 - `urn`: The \[URN\](https://en.wikipedia.org/wiki/Uniform_Resource_Name) (Uniform Resource Name)
   of the resource.
@@ -2792,7 +2789,7 @@ Sent by `permitio_resources:replace/3`.
 - `roles`: Roles defined on this resource. The key is the role name, and the value contains the
   role properties such as granted permissions, base roles, etc.
 - `type_attributes`: optional dictionary of key-value pairs that can be used to store arbitrary
-  metadata about this resource. To filter a list by them, see `permitio_resources:list/1`. `null`
+  metadata about this resource. To filter a list by them, see `permitio_resources:list/2`. `null`
   clears it.
 - `urn`: The \[URN\](https://en.wikipedia.org/wiki/Uniform_Resource_Name) (Uniform Resource Name)
   of the resource.
@@ -2885,8 +2882,7 @@ Sent by `permitio_resource_roles:update/4`.
 - `description`: optional description string explaining what this role represents, or what
   permissions are granted to it. `null` clears it.
 - `extended_roles`: list of role keys that define what roles this role extends. In other words:
-  this role will automatically inherit all the permissions of the given roles in this list. The
-  API uses `[]` if it is left out.
+  this role will automatically inherit all the permissions of the given roles in this list.
 - `granted_to`: Derived role that inherit will be applied on this role. `null` clears it.
 - `name`: The name of the role.
 - `permissions`: list of action keys and action group keys that define what actions this resource
@@ -2918,7 +2914,7 @@ Sent by `permitio_resources:update/3`.
 - `roles`: Roles defined on this resource. The key is the role name, and the value contains the
   role properties such as granted permissions, base roles, etc.
 - `type_attributes`: optional dictionary of key-value pairs that can be used to store arbitrary
-  metadata about this resource. To filter a list by them, see `permitio_resources:list/1`. `null`
+  metadata about this resource. To filter a list by them, see `permitio_resources:list/2`. `null`
   clears it.
 - `urn`: The \[URN\](https://en.wikipedia.org/wiki/Uniform_Resource_Name) (Uniform Resource Name)
   of the resource.
@@ -2954,7 +2950,7 @@ Sent by `permitio_role_assignments:assign/2` or `permitio_role_assignments:bulk_
 }.
 
 -doc """
-Returned by `permitio_role_assignments:list/1` or `permitio_role_assignments:list_detailed/1`.
+Returned by `permitio_role_assignments:list/2` or `permitio_role_assignments:list_detailed/2`.
 
 - `created_at`: Date and time when the role assignment was created (ISO_8601 format).
 - `environment_id`: Unique id of the environment that the role assignment belongs to.
@@ -2979,7 +2975,7 @@ Returned by `permitio_role_assignments:list/1` or `permitio_role_assignments:lis
 }.
 
 -doc """
-Returned by `permitio_role_assignments:assign/2`, `permitio_role_assignments:list/1`,
+Returned by `permitio_role_assignments:assign/2`, `permitio_role_assignments:list/2`,
 `permitio_role_assignments:unassign/2` and 2 more.
 
 - `created_at`: Date and time when the role assignment was created (ISO_8601 format).
@@ -3121,7 +3117,7 @@ A part of `t:permitio_models:resource_create/0`, `t:permitio_models:resource_rep
 Sent by `permitio_roles:create/2`.
 
 - `attributes`: optional dictionary of key-value pairs that can be used to store arbitrary
-  metadata about this role. To filter a list by them, see `permitio_roles:list/1`.
+  metadata about this role. To filter a list by them, see `permitio_roles:list/2`.
 - `description`: optional description string explaining what this role represents, or what
   permissions are granted to it.
 - `extended_roles`: list of role keys that define what roles this role extends. In other words:
@@ -3149,7 +3145,7 @@ Sent by `permitio_roles:create/2`.
 Sent by `permitio_roles:bulk_replace/2`.
 
 - `attributes`: optional dictionary of key-value pairs that can be used to store arbitrary
-  metadata about this role. To filter a list by them, see `permitio_roles:list/1`.
+  metadata about this role. To filter a list by them, see `permitio_roles:list/2`.
 - `description`: optional description string explaining what this role represents, or what
   permissions are granted to it.
 - `extended_roles`: list of role keys that define what roles this role extends. In other words:
@@ -3201,7 +3197,7 @@ Returned by `permitio_roles:ancestors/2`, `permitio_roles:assign_permissions/3`,
 `permitio_roles:create/2` and 5 more.
 
 - `attributes`: optional dictionary of key-value pairs that can be used to store arbitrary
-  metadata about this role. To filter a list by them, see `permitio_roles:list/1`.
+  metadata about this role. To filter a list by them, see `permitio_roles:list/2`.
 - `created_at`: Date and time when the role was created (ISO_8601 format).
 - `description`: optional description string explaining what this role represents, or what
   permissions are granted to it.
@@ -3240,7 +3236,7 @@ Returned by `permitio_roles:ancestors/2`, `permitio_roles:assign_permissions/3`,
 Sent by `permitio_roles:update/3`.
 
 - `attributes`: optional dictionary of key-value pairs that can be used to store arbitrary
-  metadata about this role. To filter a list by them, see `permitio_roles:list/1`. `null` clears
+  metadata about this role. To filter a list by them, see `permitio_roles:list/2`. `null` clears
   it.
 - `description`: optional description string explaining what this role represents, or what
   permissions are granted to it. `null` clears it.
@@ -3263,7 +3259,7 @@ Sent by `permitio_roles:update/3`.
 }.
 
 -doc """
-Sent by `permitio_users:list/1`.
+Sent by `permitio_users:list/2`.
 
 One of `startswith`, `endswith`, `contains`. A reply can have a value that is newer than this
 list.
@@ -3330,7 +3326,7 @@ Sent by `permitio_tenants:bulk_create/2` or `permitio_tenants:create/2`.
 }.
 
 -doc """
-Returned by `permitio_tenants:create/2`, `permitio_tenants:get/2`, `permitio_tenants:list/1` and 1
+Returned by `permitio_tenants:create/2`, `permitio_tenants:get/2`, `permitio_tenants:list/2` and 1
 more.
 
 - `attributes`: Arbitrary tenant attributes that will be used to enforce attribute-based access
@@ -3383,7 +3379,7 @@ A part of `t:permitio_models:relationship_tuple_detailed_read/0`.
 Sent by `permitio_tenants:update/3`.
 
 - `attributes`: Arbitrary tenant attributes that will be used to enforce attribute-based access
-  control policies. `null` clears it. The API uses `{}` if it is left out.
+  control policies. `null` clears it.
 - `description`: an optional longer description of the tenant. `null` clears it.
 - `name`: A descriptive name for the tenant.
 """.
@@ -3398,7 +3394,7 @@ Sent by `permitio_tenants:add_user/3`, `permitio_users:bulk_create/2`,
 `permitio_users:bulk_replace/2` and 2 more.
 
 - `attributes`: Arbitrary user attributes that will be used to enforce attribute-based access
-  control policies. The API uses `{}` if it is left out.
+  control policies.
 - `email`: The email of the user. If synced, will be unique inside the environment.
 - `first_name`: First name of the user.
 - `key`: A unique id by which Permit will identify the user for permission checks.
@@ -3422,7 +3418,7 @@ Sent by `permitio_tenants:add_user/3`, `permitio_users:bulk_create/2`,
 A part of `t:permitio_models:user_read/0`.
 
 - `resource_instance_roles`: Empty, also for a user who has such roles, unless a list of users
-  asks for them with `include_resource_instance_roles`. `permitio_role_assignments:list/1` with
+  asks for them with `include_resource_instance_roles`. `permitio_role_assignments:list/2` with
   the user as the filter returns all roles of a user.
 - `roles`: List of roles assigned to the user in that tenant.
 - `status`: Whether the user has signed in or not.
@@ -3479,7 +3475,7 @@ Sent by `permitio_user_invites:create/2`.
 
 -doc """
 Returned by `permitio_user_invites:create/2`, `permitio_user_invites:get/2`,
-`permitio_user_invites:list/1` and 1 more.
+`permitio_user_invites:list/2` and 1 more.
 
 - `created_at`: Date and time when the elements_user_invite was created (ISO_8601 format).
 - `email`: The email of the user that being invited.
@@ -3551,7 +3547,7 @@ Sent by `permitio_user_invites:update/3`.
 }.
 
 -doc """
-Returned by `permitio_tenants:add_user/3`, `permitio_tenants:list_tenant_users/2`,
+Returned by `permitio_tenants:add_user/3`, `permitio_tenants:list_tenant_users/3`,
 `permitio_user_invites:approve/3` and 5 more.
 
 - `associated_tenants`
@@ -3567,7 +3563,7 @@ Returned by `permitio_tenants:add_user/3`, `permitio_tenants:list_tenant_users/2
 - `organization_id`: Unique id of the organization that the user belongs to.
 - `project_id`: Unique id of the project that the user belongs to.
 - `roles`: The roles in tenants. For those on resource instances, use
-  `permitio_role_assignments:list/1` with the user as the filter.
+  `permitio_role_assignments:list/2` with the user as the filter.
 - `updated_at`: Date and time when the user was last updated/modified (ISO_8601 format).
 """.
 -type user_read() :: #{
@@ -3653,7 +3649,7 @@ One of `active`, `pending`. A reply can have a value that is newer than this lis
 Sent by `permitio_users:update/3`.
 
 - `attributes`: Arbitrary user attributes that will be used to enforce attribute-based access
-  control policies. `null` clears it. The API uses `{}` if it is left out.
+  control policies. `null` clears it.
 - `email`: The email of the user. If synced, will be unique inside the environment. `null` clears
   it.
 - `first_name`: First name of the user. `null` clears it.

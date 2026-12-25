@@ -59,17 +59,25 @@ def enum(name: str, *values: str, **more: Any) -> dict[str, Any]:
 
 
 def operation(
-    service: str, method: str, required: int = 0, iterator: str | None = None
+    service: str, method: str, required: int = 0, iterator: str | None = None, **more: Any
 ) -> dict[str, Any]:
-    """Returns an operation with some required arguments and an optional one."""
+    """Returns an operation with some required arguments, an optional one and no filter."""
     paging = {"iterator": {"name": iterator, "doc": None} if iterator else None}
     arguments = [{"required": True}] * required + [{"required": False}]
     return {
         "service": service,
         "method": method,
+        "http_method": "GET",
         "arguments": arguments,
+        "query": [{"source": "paging"}, {"source": "argument"}],
+        "body": None,
         "paging": paging if iterator else None,
-    }
+    } | more
+
+
+def body(http_method: str, kind: dict[str, Any]) -> dict[str, Any]:
+    """Returns an operation that sends a value of this type."""
+    return operation("things", http_method.lower(), http_method=http_method, body={"type": kind})
 
 
 def emit(*models: dict[str, Any], operations: list[dict[str, Any]] | None = None) -> dict[str, str]:

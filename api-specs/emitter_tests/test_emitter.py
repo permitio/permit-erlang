@@ -10,6 +10,7 @@ from emitter_tests.small_ir import (
     STRING,
     TABLES,
     TYPES,
+    body,
     doc,
     emit,
     enum,
@@ -363,6 +364,19 @@ class DocTest(unittest.TestCase):
             with self.subTest(text):
                 self.assertEqual(self._field_doc("request", **more), text)
 
+    def test_a_change_can_keep_the_old_value_in_place_of_the_default(self) -> None:
+        outer = model("Outer", "request", field("parts", _list(_named("model", "Part"))))
+        part = model("Part", "request", field("x", default="a"))
+        for http_method, text in {
+            "POST": '- `x`: The API uses `"a"` if it is left out.',
+            "PATCH": "- `x`",
+            "PUT": "- `x`",
+        }.items():
+            for kind in (_named("model", "Part"), _list(_named("model", "Outer"))):
+                with self.subTest(http_method, kind=kind):
+                    operations = [body("POST", kind), body(http_method, kind)]
+                    self.assertEqual(doc(emit(outer, part, operations=operations), "part"), text)
+
     def test_says_what_is_sent_for_the_field_that_the_api_needs(self) -> None:
         name = "no_direct_roles_on_object"
         files = emit(model("RoleDerivationSettings", "both", field(name, default=False)))
@@ -408,11 +422,21 @@ class LinkTest(unittest.TestCase):
             "See `permitio_tenants:all_tenant_users/2`.",
         )
 
+    def test_a_filter_is_in_the_function_that_takes_options(self) -> None:
+        filters = [{"source": "filter"}]
+        listed = operation("roles", "list", iterator="all", query=filters)
+        for target, link in {
+            "roles.list": "`permitio_roles:list/2`",
+            "roles.all": "`permitio_roles:all/2`",
+        }.items():
+            with self.subTest(target):
+                self.assertEqual(self._link(target, listed), f"See {link}.")
+
     def test_methods_with_other_arguments(self) -> None:
         listed = operation("accessRequests", "list", 3, iterator="all")
         for target, link in {
-            "accessRequests.list": "`permitio_access_requests:list/2`",
-            "accessRequests.all": "`permitio_access_requests:all/2`",
+            "accessRequests.list": "`permitio_access_requests:list/3`",
+            "accessRequests.all": "`permitio_access_requests:all/3`",
             "users.getAssignedRoles": "`permitio_users:get_assigned_roles/2`",
         }.items():
             with self.subTest(target):
