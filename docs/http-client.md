@@ -15,8 +15,8 @@ Each connection is a process of its own, which is linked to the client:
   a call, its connection stays open for the next one. After 30 seconds without a call it is closed.
 - **No limit.** 1000 calls at the same time open 1000 connections. If your application can start that
   many, limit the number of your own processes.
-- **Used again only after a complete reply.** If a reply was cut, or something came after it, the
-  client closes the connection and opens another.
+- **Used again only after a complete exchange.** If a reply was cut, if something came after it, or
+  if it came before the whole request was sent, the client closes the connection and opens another.
 - **If your process ends during a call**, its connection is closed. The server may still carry out
   the request.
 - **`permitio:stop/1` closes all connections.** A call that is running then returns an error of the

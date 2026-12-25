@@ -161,7 +161,7 @@ refuse(ReplyTo, Failure) ->
 
 %% A normal end would wait until the server has read the rest of the request.
 close({Kind, Raw} = Socket) ->
-    _ = has_sent_all(Socket) andalso setopts(Socket, [?NORMAL_END]),
+    _ = has_unsent(Socket) orelse setopts(Socket, [?NORMAL_END]),
     _ = Kind:close(Raw),
     unused.
 
@@ -290,7 +290,10 @@ read(Socket, Deadline) ->
     case head(Socket, Deadline) of
         {Version, Status, Headers} when Status >= 200, Status < 600 ->
             {Body, IsWhole} = body(Socket, Deadline, Status, Headers),
-            Keeps = Version =:= {1, 1} andalso IsWhole andalso not lists:any(fun closes/1, Headers),
+            %% A server can answer early. The rest of the request would then hold up the next one.
+            Keeps =
+                Version =:= {1, 1} andalso IsWhole andalso
+                    not lists:any(fun closes/1, Headers) andalso not has_unsent(Socket),
             Next =
                 case Keeps of
                     true -> keep;
@@ -474,8 +477,18 @@ recv({Kind, Socket}, Size, Deadline) ->
         {error, _} -> stop(closed)
     end.
 
-has_sent_all({gen_tcp, Socket}) -> inet:getstat(Socket, [send_pend]) =:= {ok, [{send_pend, 0}]};
-has_sent_all({ssl, Socket}) -> ssl:getstat(Socket, [send_pend]) =:= {ok, [{send_pend, 0}]}.
+%% A closed socket gives an error. With `{inet_backend, socket}` there is no such number, and `send`
+%% waits instead.
+has_unsent({Kind, Socket}) ->
+    Counters =
+        case Kind of
+            gen_tcp -> inet:getstat(Socket, [send_pend]);
+            ssl -> ssl:getstat(Socket, [send_pend])
+        end,
+    case Counters of
+        {ok, [{send_pend, Size}]} -> Size > 0;
+        _ -> false
+    end.
 
 %% While a reply is read, a socket that has just closed says so at the next read.
 -spec setopts(socket(), [gen_tcp:option() | ssl:socket_option()]) -> ok | {error, term()}.

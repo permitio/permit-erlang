@@ -639,28 +639,42 @@ a_request_that_nobody_reads_leaves_no_socket_test_() ->
                 end,
                 {error, {sent, stopped}}, 400},
             {"after an early answer", tcp,
-                fun(_) ->
-                    server(fun(Socket) ->
-                        timer:sleep(200),
-                        ok = gen_tcp:send(Socket, [
-                            ~"HTTP/1.1 413 X\r\nConnection: close\r\n", with_rest(~"0", ~"")
-                        ]),
-                        timer:sleep(20000)
-                    end)
-                end,
-                15000, fun(_) -> ok end,
-                {ok, #{
-                    status => 413,
-                    body => ~"",
-                    headers => #{
-                        ~"connection" => ~"close", ~"content-length" => ~"0"
-                    }
-                }},
-                400},
+                fun(_) -> server_that_answers_early(~"Connection: close\r\n") end, 15000,
+                fun(_) -> ok end, too_large(#{~"connection" => ~"close"}), 400},
+            {"after an early answer that keeps the connection", tcp,
+                fun(_) -> server_that_answers_early(~"") end, 15000, fun(_) -> ok end,
+                too_large(#{}), 400},
             {"at the time limit, over TLS", tls, fun server_that_reads_a_handshake/1, 1000,
                 fun(_) -> ok end, {error, timeout}, 2400}
         ]
     ].
+
+%% The sockets of a VM with this setting do not tell how much they still have to send.
+keeps_a_connection_in_a_vm_with_other_sockets_test_() ->
+    {timeout, 30, fun() ->
+        Settings = ["-kernel", "inet_backend", "socket", "-pa" | code:get_path()],
+        {ok, Peer, _} = peer:start_link(#{connection => standard_io, args => Settings}),
+        try
+            Ask = fun() ->
+                {Stub, Url} = permitio_stub:start(),
+                ok = permitio_stub:plan(Stub, [{reply, 200, #{}}]),
+                ask(permitio_http:start_link(endpoint(Url, none)))
+            end,
+            ?assertMatch({keep, {ok, _}}, peer:call(Peer, erlang, apply, [Ask, []], 20000))
+        after
+            ok = peer:stop(Peer)
+        end
+    end}.
+
+server_that_answers_early(Header) ->
+    server(fun(Socket) ->
+        timer:sleep(200),
+        ok = gen_tcp:send(Socket, [~"HTTP/1.1 413 X\r\n", Header, with_rest(~"0", ~"")]),
+        timer:sleep(20000)
+    end).
+
+too_large(Headers) ->
+    {ok, #{status => 413, body => ~"", headers => Headers#{~"content-length" => ~"0"}}}.
 
 sockets_to(Port) ->
     [
