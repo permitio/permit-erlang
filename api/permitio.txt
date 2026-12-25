@@ -1,0 +1,2206 @@
+%% Written by `escript tools/api_snapshot.escript write`. Do not edit.
+
+-module(permitio).
+-type authorized_user() ::
+          #{user := binary(), tenant := binary(), resource := binary(), role := binary()}.
+-type authorized_users() ::
+          #{resource := binary(), tenant := binary(), users := #{binary() => [authorized_user()]}}.
+-type check() :: #{user := user(), action := binary(), resource := resource(), context => map()}.
+-type client() :: pid() | atom() | view().
+-type context_options() :: #{context => map()}.
+-type error() ::
+          #{kind := error_kind(),
+            operation := binary(),
+            message := binary(),
+            status => 100..999,
+            code => binary(),
+            detail => binary(),
+            request_id => binary(),
+            fields => [error_field()],
+            additional_info => json(),
+            retry_after => non_neg_integer()}.
+-type error_field() :: #{location := binary(), message := binary(), type => binary()}.
+-type error_kind() ::
+          unauthorized | forbidden | not_found | conflict | validation | rate_limited | server |
+          api | connection | timeout | unexpected_response | invalid_argument | invalid_config |
+          closed.
+-type hidden(Value) :: fun(() -> Value).
+-type json() :: null | boolean() | number() | binary() | [json()] | #{binary() => json()}.
+-type local_role_assignment() ::
+          #{user := binary(),
+            role := binary(),
+            tenant := binary(),
+            resource_instance := binary() | null}.
+-type local_role_assignment_options() ::
+          #{user => binary(),
+            role => binary(),
+            tenant => binary(),
+            resource => binary(),
+            resource_instance => binary(),
+            page => pos_integer(),
+            per_page => pos_integer()}.
+-type object_permissions() ::
+          #{permissions := [binary()],
+            roles := [binary()],
+            tenant := tenant_details() | null,
+            resource := resource_details() | null}.
+-type options() ::
+          #{api_key => binary() | string() | fun(() -> binary() | string()),
+            name => atom(),
+            api_url => binary() | string(),
+            pdp_url => binary() | string(),
+            timeout => pos_integer(),
+            api_timeout => pos_integer(),
+            pdp_timeout => pos_integer(),
+            max_retries => non_neg_integer(),
+            max_backoff => non_neg_integer(),
+            scope => #{project := binary(), environment => binary()},
+            default_tenant => binary() | none,
+            context => map(),
+            facts_via_pdp => boolean(),
+            wait_for_sync => sync_wait(),
+            ca_file => file:filename_all(),
+            api_proxy => binary() | string(),
+            pdp_proxy => binary() | string(),
+            logger => fun((logger:level(), map()) -> term())}.
+-type permissions_options() ::
+          #{tenants => [binary()],
+            resources => [binary()],
+            resource_types => [binary()],
+            context => map()}.
+-type resource() ::
+          binary() |
+          #{type := binary(),
+            key => binary(),
+            tenant => binary(),
+            attributes => map() | hidden(map()),
+            context => map()}.
+-type resource_details() :: #{type := binary(), key := binary(), attributes := hidden(map())}.
+-type scope() :: #{project := binary() | null, environment := binary() | null}.
+-type sync_wait() :: non_neg_integer() | {non_neg_integer(), ignore | fail}.
+-type tenant_details() :: #{key := binary(), attributes := hidden(map())}.
+-type text() :: binary() | hidden(binary()).
+-type user() ::
+          binary() |
+          #{key := text(),
+            attributes => map() | hidden(map()),
+            email => text() | null,
+            first_name => text() | null,
+            last_name => text() | null}.
+-opaque view().
+-spec bulk_check(client(), [check()]) -> {ok, [boolean()]} | {error, error()}.
+-spec check(client(), user(), Action :: binary(), resource()) -> {ok, boolean()} | {error, error()}.
+-spec check(client(), user(), Action :: binary(), resource(), context_options()) ->
+               {ok, boolean()} | {error, error()}.
+-spec check_in_all_tenants(client(), user(), Action :: binary(), resource()) ->
+                              {ok, [tenant_details()]} | {error, error()}.
+-spec check_in_all_tenants(client(), user(), Action :: binary(), resource(), context_options()) ->
+                              {ok, [tenant_details()]} | {error, error()}.
+-spec check_url(client(), user(), Request, Tenant :: binary()) -> {ok, boolean()} | {error, error()}
+                   when Request :: #{method := binary(), url := binary()}.
+-spec check_url(client(), user(), Request, Tenant :: binary(), context_options()) ->
+                   {ok, boolean()} | {error, error()}
+                   when Request :: #{method := binary(), url := binary()}.
+-spec child_spec(options()) -> supervisor:child_spec().
+-spec filter_objects(client(), user(), Action :: binary(), [Object]) ->
+                        {ok, [Object]} | {error, error()}
+                        when Object :: resource().
+-spec filter_objects(client(), user(), Action :: binary(), [Object], Options) ->
+                        {ok, [Object]} | {error, error()}
+                        when Options :: #{resource => fun((Object) -> resource()), context => map()}.
+-spec get_all_local_role_assignments(client()) -> permitio_pages:iterator(local_role_assignment()).
+-spec get_all_local_role_assignments(client(), local_role_assignment_options()) ->
+                                        permitio_pages:iterator(local_role_assignment()).
+-spec get_authorized_users(client(), Action :: binary(), resource()) ->
+                              {ok, authorized_users()} | {error, error()}.
+-spec get_authorized_users(client(), Action :: binary(), resource(), context_options()) ->
+                              {ok, authorized_users()} | {error, error()}.
+-spec get_local_role_assignments(client()) ->
+                                    {ok, permitio_pages:page(local_role_assignment())} |
+                                    {error, error()}.
+-spec get_local_role_assignments(client(), local_role_assignment_options()) ->
+                                    {ok, permitio_pages:page(local_role_assignment())} |
+                                    {error, error()}.
+-spec get_scope(client()) -> {ok, scope()} | {error, error()}.
+-spec get_user_permissions(client(), user()) ->
+                              {ok, #{Object :: binary() => object_permissions()}} | {error, error()}.
+-spec get_user_permissions(client(), user(), permissions_options()) ->
+                              {ok, #{Object :: binary() => object_permissions()}} | {error, error()}.
+-spec get_user_tenants(client(), user()) -> {ok, [tenant_details()]} | {error, error()}.
+-spec get_user_tenants(client(), user(), context_options()) ->
+                          {ok, [tenant_details()]} | {error, error()}.
+-spec reveal(term()) -> term().
+-spec start_link(options()) -> {ok, pid()} | {error, error() | {already_started, pid()}}.
+-spec stop(client()) -> ok.
+-spec wait_for_sync(client(), sync_wait()) -> client().
+-spec with_scope(client(), Project :: binary()) -> client().
+-spec with_scope(client(), Project :: binary(), Environment :: binary()) -> client().
+-spec with_timeout(client(), pos_integer()) -> client().
+
+-module(permitio_access_requests).
+-type actor() :: #{config := binary(), user := binary(), tenant := binary()}.
+-type list_options() ::
+          #{resource => binary(),
+            resource_instance_id => binary(),
+            role => binary(),
+            status => permitio_models:request_status(),
+            page => pos_integer(),
+            per_page => pos_integer()}.
+-spec all(permitio:client(), actor()) ->
+             permitio_pages:iterator(permitio_models:access_request_list_item()).
+-spec all(permitio:client(), actor(), list_options()) ->
+             permitio_pages:iterator(permitio_models:access_request_list_item()).
+-spec approve(permitio:client(),
+              actor(),
+              Request :: binary(),
+              permitio_models:access_request_review()) ->
+                 {ok, permitio_models:access_request_read()} | {error, permitio:error()}.
+-spec cancel(permitio:client(), actor(), Request :: binary()) ->
+                {ok, permitio_models:access_request_read()} | {error, permitio:error()}.
+-spec create(permitio:client(), actor(), permitio_models:access_request_user_create()) ->
+                {ok, permitio_models:access_request_read()} | {error, permitio:error()}.
+-spec deny(permitio:client(),
+           actor(),
+           Request :: binary(),
+           permitio_models:access_request_review_deny()) ->
+              {ok, permitio_models:access_request_read()} | {error, permitio:error()}.
+-spec get(permitio:client(), actor(), Request :: binary()) ->
+             {ok, permitio_models:access_request_read()} | {error, permitio:error()}.
+-spec list(permitio:client(), actor()) ->
+              {ok, permitio_pages:page(permitio_models:access_request_list_item())} |
+              {error, permitio:error()}.
+-spec list(permitio:client(), actor(), list_options()) ->
+              {ok, permitio_pages:page(permitio_models:access_request_list_item())} |
+              {error, permitio:error()}.
+-spec update_reviewer(permitio:client(),
+                      actor(),
+                      Request :: binary(),
+                      permitio_models:access_request_review()) ->
+                         {ok, permitio_models:access_request_read()} | {error, permitio:error()}.
+
+-module(permitio_api_keys).
+-type list_options() ::
+          #{object_type => permitio_models:api_key_object_type(),
+            proj_id => binary(),
+            page => pos_integer(),
+            per_page => pos_integer()}.
+-spec all(permitio:client()) -> permitio_pages:iterator(permitio_models:api_key_read()).
+-spec all(permitio:client(), list_options()) ->
+             permitio_pages:iterator(permitio_models:api_key_read()).
+-spec create(permitio:client(), permitio_models:api_key_create()) ->
+                {ok, permitio_models:api_key_read()} | {error, permitio:error()}.
+-spec delete(permitio:client(), ApiKeyId :: binary()) -> ok | {error, permitio:error()}.
+-spec get(permitio:client(), ApiKeyId :: binary()) ->
+             {ok, permitio_models:api_key_read()} | {error, permitio:error()}.
+-spec get_environment_key(permitio:client(), Project :: binary(), Environment :: binary()) ->
+                             {ok, permitio_models:api_key_read()} | {error, permitio:error()}.
+-spec list(permitio:client()) ->
+              {ok, permitio_pages:page(permitio_models:api_key_read())} | {error, permitio:error()}.
+-spec list(permitio:client(), list_options()) ->
+              {ok, permitio_pages:page(permitio_models:api_key_read())} | {error, permitio:error()}.
+-spec rotate_secret(permitio:client(), ApiKeyId :: binary()) ->
+                       {ok, permitio_models:api_key_read()} | {error, permitio:error()}.
+
+-module(permitio_audit_logs).
+-type list_options() ::
+          #{action => binary(),
+            decision => boolean(),
+            pdp_id => binary(),
+            query => permitio_models:audit_log_query_type(),
+            resources => binary() | [binary()],
+            tenant => binary(),
+            timestamp_from => binary() | integer(),
+            timestamp_to => binary() | integer(),
+            users => binary() | [binary()],
+            page => pos_integer(),
+            per_page => pos_integer()}.
+-spec all(permitio:client()) -> permitio_pages:iterator(permitio_models:audit_log_read()).
+-spec all(permitio:client(), list_options()) ->
+             permitio_pages:iterator(permitio_models:audit_log_read()).
+-spec get(permitio:client(), AuditLogId :: binary()) ->
+             {ok, permitio_models:audit_log_detailed_read()} | {error, permitio:error()}.
+-spec list(permitio:client()) ->
+              {ok, permitio_pages:page(permitio_models:audit_log_read())} |
+              {error, permitio:error()}.
+-spec list(permitio:client(), list_options()) ->
+              {ok, permitio_pages:page(permitio_models:audit_log_read())} |
+              {error, permitio:error()}.
+
+-module(permitio_authzen).
+-type decision() :: #{decision := boolean(), context := permitio:hidden(map()) | null}.
+-type evaluation() ::
+          #{subject := subject(), action := binary(), resource := resource(), context => map()}.
+-type found() :: #{type := binary(), id := binary(), properties := permitio:hidden(map())}.
+-type metadata() ::
+          #{policy_decision_point := binary(),
+            access_evaluation_endpoint := binary(),
+            access_evaluations_endpoint := binary(),
+            search_subject_endpoint := binary(),
+            search_resource_endpoint := binary(),
+            search_action_endpoint := binary()}.
+-type resource() ::
+          #{type := binary(),
+            id => binary(),
+            tenant => binary(),
+            properties => map() | permitio:hidden(map())}.
+-type subject() :: #{type := binary(), id := binary(), properties => map() | permitio:hidden(map())}.
+-spec evaluation(permitio:client(), evaluation()) -> {ok, decision()} | {error, permitio:error()}.
+-spec evaluations(permitio:client(), [evaluation()]) ->
+                     {ok, [decision()]} | {error, permitio:error()}.
+-spec metadata(permitio:client()) -> {ok, metadata()} | {error, permitio:error()}.
+-spec search_actions(permitio:client(), subject(), resource()) ->
+                        {ok, [binary()]} | {error, permitio:error()}.
+-spec search_actions(permitio:client(), subject(), resource(), permitio:context_options()) ->
+                        {ok, [binary()]} | {error, permitio:error()}.
+-spec search_resources(permitio:client(), subject(), Action, ResourceType) ->
+                          {ok, [found()]} | {error, permitio:error()}
+                          when Action :: binary(), ResourceType :: binary().
+-spec search_resources(permitio:client(), subject(), Action, ResourceType, Options) ->
+                          {ok, [found()]} | {error, permitio:error()}
+                          when
+                              Action :: binary(),
+                              ResourceType :: binary(),
+                              Options :: permitio:context_options().
+-spec search_subjects(permitio:client(), SubjectType :: binary(), Action, resource()) ->
+                         {ok, [found()]} | {error, permitio:error()}
+                         when Action :: binary().
+-spec search_subjects(permitio:client(), SubjectType, Action, resource(), Options) ->
+                         {ok, [found()]} | {error, permitio:error()}
+                         when
+                             SubjectType :: binary(),
+                             Action :: binary(),
+                             Options :: permitio:context_options().
+
+-module(permitio_condition_set_rules).
+-type list_options() ::
+          #{user_set => binary(),
+            permission => binary(),
+            resource_set => binary(),
+            page => pos_integer(),
+            per_page => pos_integer()}.
+-spec all(permitio:client()) -> permitio_pages:iterator(permitio_models:condition_set_rule_read()).
+-spec all(permitio:client(), list_options()) ->
+             permitio_pages:iterator(permitio_models:condition_set_rule_read()).
+-spec create(permitio:client(), permitio_models:condition_set_rule_create()) ->
+                {ok, [permitio_models:condition_set_rule_read()]} | {error, permitio:error()}.
+-spec delete(permitio:client(), permitio_models:condition_set_rule_remove()) ->
+                ok | {error, permitio:error()}.
+-spec list(permitio:client()) ->
+              {ok, permitio_pages:page(permitio_models:condition_set_rule_read())} |
+              {error, permitio:error()}.
+-spec list(permitio:client(), list_options()) ->
+              {ok, permitio_pages:page(permitio_models:condition_set_rule_read())} |
+              {error, permitio:error()}.
+
+-module(permitio_condition_sets).
+-type list_options() ::
+          #{search => binary(),
+            type => permitio_models:condition_set_type(),
+            include_total_count => boolean(),
+            page => pos_integer(),
+            per_page => pos_integer()}.
+-spec all(permitio:client()) -> permitio_pages:iterator(permitio_models:condition_set_read()).
+-spec all(permitio:client(), list_options()) ->
+             permitio_pages:iterator(permitio_models:condition_set_read()).
+-spec ancestors(permitio:client(), ConditionSet :: binary()) ->
+                   {ok, [permitio_models:condition_set_read()]} | {error, permitio:error()}.
+-spec create(permitio:client(), permitio_models:condition_set_create()) ->
+                {ok, permitio_models:condition_set_read()} | {error, permitio:error()}.
+-spec delete(permitio:client(), ConditionSet :: binary()) -> ok | {error, permitio:error()}.
+-spec descendants(permitio:client(), ConditionSet :: binary()) ->
+                     {ok, [permitio_models:condition_set_read()]} | {error, permitio:error()}.
+-spec get(permitio:client(), ConditionSet :: binary()) ->
+             {ok, permitio_models:condition_set_read()} | {error, permitio:error()}.
+-spec list(permitio:client()) ->
+              {ok, permitio_pages:page(permitio_models:condition_set_read())} |
+              {error, permitio:error()}.
+-spec list(permitio:client(), list_options()) ->
+              {ok, permitio_pages:page(permitio_models:condition_set_read())} |
+              {error, permitio:error()}.
+-spec update(permitio:client(), ConditionSet :: binary(), permitio_models:condition_set_update()) ->
+                {ok, permitio_models:condition_set_read()} | {error, permitio:error()}.
+
+-module(permitio_elements).
+-type elements_token() :: binary() | permitio:hidden(binary()).
+-type list_access_requests_options() ::
+          #{resource => binary(),
+            resource_instance_id => binary(),
+            role => binary(),
+            status => permitio_models:request_status(),
+            tenant => binary(),
+            page => pos_integer(),
+            per_page => pos_integer()}.
+-type list_operation_approvals_options() ::
+          #{resource => binary(),
+            resource_instance => binary(),
+            status => permitio_models:request_status(),
+            page => pos_integer(),
+            per_page => pos_integer()}.
+-spec all_access_requests(permitio:client(), Config :: binary(), elements_token()) ->
+                             permitio_pages:iterator(permitio_models:access_request_list_item()).
+-spec all_access_requests(permitio:client(),
+                          Config :: binary(),
+                          elements_token(),
+                          list_access_requests_options()) ->
+                             permitio_pages:iterator(permitio_models:access_request_list_item()).
+-spec approve_access_request(permitio:client(),
+                             Config :: binary(),
+                             elements_token(),
+                             Request :: binary(),
+                             permitio_models:access_request_review()) ->
+                                {ok, permitio_models:access_request_read()} |
+                                {error, permitio:error()}.
+-spec approve_operation_approval(permitio:client(),
+                                 Config :: binary(),
+                                 elements_token(),
+                                 Approval :: binary(),
+                                 permitio_models:operation_approval_review()) ->
+                                    {ok, permitio_models:operation_approval_read()} |
+                                    {error, permitio:error()}.
+-spec cancel_access_request(permitio:client(),
+                            Config :: binary(),
+                            elements_token(),
+                            Request :: binary()) ->
+                               {ok, permitio_models:access_request_read()} |
+                               {error, permitio:error()}.
+-spec cancel_operation_approval(permitio:client(),
+                                Config :: binary(),
+                                elements_token(),
+                                Approval :: binary()) ->
+                                   {ok, permitio_models:operation_approval_read()} |
+                                   {error, permitio:error()}.
+-spec create_access_request(permitio:client(),
+                            Config :: binary(),
+                            elements_token(),
+                            permitio_models:access_request_user_create()) ->
+                               {ok, permitio_models:access_request_read()} |
+                               {error, permitio:error()}.
+-spec create_operation_approval(permitio:client(),
+                                Config :: binary(),
+                                elements_token(),
+                                permitio_models:operation_approval_user_create()) ->
+                                   {ok, permitio_models:operation_approval_read()} |
+                                   {error, permitio:error()}.
+-spec deny_access_request(permitio:client(),
+                          Config :: binary(),
+                          elements_token(),
+                          Request :: binary(),
+                          permitio_models:access_request_review_deny()) ->
+                             {ok, permitio_models:access_request_read()} | {error, permitio:error()}.
+-spec deny_operation_approval(permitio:client(),
+                              Config :: binary(),
+                              elements_token(),
+                              Approval :: binary(),
+                              permitio_models:operation_approval_review()) ->
+                                 {ok, permitio_models:operation_approval_read()} |
+                                 {error, permitio:error()}.
+-spec get_access_request(permitio:client(),
+                         Config :: binary(),
+                         elements_token(),
+                         Request :: binary()) ->
+                            {ok, permitio_models:access_request_read()} | {error, permitio:error()}.
+-spec get_operation_approval(permitio:client(),
+                             Config :: binary(),
+                             elements_token(),
+                             Approval :: binary()) ->
+                                {ok, permitio_models:operation_approval_read()} |
+                                {error, permitio:error()}.
+-spec list_access_requests(permitio:client(), Config :: binary(), elements_token()) ->
+                              {ok, permitio_pages:page(permitio_models:access_request_list_item())} |
+                              {error, permitio:error()}.
+-spec list_access_requests(permitio:client(),
+                           Config :: binary(),
+                           elements_token(),
+                           list_access_requests_options()) ->
+                              {ok, permitio_pages:page(permitio_models:access_request_list_item())} |
+                              {error, permitio:error()}.
+-spec list_operation_approvals(permitio:client(), Config :: binary(), elements_token()) ->
+                                  {ok,
+                                   permitio_pages:page(permitio_models:operation_approval_list_item())} |
+                                  {error, permitio:error()}.
+-spec list_operation_approvals(permitio:client(),
+                               Config :: binary(),
+                               elements_token(),
+                               list_operation_approvals_options()) ->
+                                  {ok,
+                                   permitio_pages:page(permitio_models:operation_approval_list_item())} |
+                                  {error, permitio:error()}.
+-spec login_as(permitio:client(), User :: binary(), Tenant :: binary()) ->
+                  {ok, permitio_models:elements_login()} | {error, permitio:error()}.
+-spec update_access_request_reviewer(permitio:client(),
+                                     Config :: binary(),
+                                     elements_token(),
+                                     Request :: binary(),
+                                     permitio_models:access_request_review()) ->
+                                        {ok, permitio_models:access_request_read()} |
+                                        {error, permitio:error()}.
+-spec update_operation_approval_reviewer(permitio:client(),
+                                         Config :: binary(),
+                                         elements_token(),
+                                         Approval :: binary(),
+                                         permitio_models:operation_approval_review()) ->
+                                            {ok, permitio_models:operation_approval_read()} |
+                                            {error, permitio:error()}.
+
+-module(permitio_elements_configs).
+-type list_options() :: #{page => pos_integer(), per_page => pos_integer()}.
+-spec all(permitio:client()) -> permitio_pages:iterator(permitio_models:elements_config_read()).
+-spec all(permitio:client(), list_options()) ->
+             permitio_pages:iterator(permitio_models:elements_config_read()).
+-spec create(permitio:client(), permitio_models:elements_config_create()) ->
+                {ok, permitio_models:elements_config_read()} | {error, permitio:error()}.
+-spec delete(permitio:client(), Config :: binary()) -> ok | {error, permitio:error()}.
+-spec get(permitio:client(), Config :: binary()) ->
+             {ok, permitio_models:elements_config_read()} | {error, permitio:error()}.
+-spec list(permitio:client()) ->
+              {ok, permitio_pages:page(permitio_models:elements_config_read())} |
+              {error, permitio:error()}.
+-spec list(permitio:client(), list_options()) ->
+              {ok, permitio_pages:page(permitio_models:elements_config_read())} |
+              {error, permitio:error()}.
+-spec update(permitio:client(), Config :: binary(), permitio_models:elements_config_update()) ->
+                {ok, permitio_models:elements_config_read()} | {error, permitio:error()}.
+
+-module(permitio_environments).
+-type list_options() :: #{page => pos_integer(), per_page => pos_integer()}.
+-spec all(permitio:client(), Project :: binary()) ->
+             permitio_pages:iterator(permitio_models:environment_read()).
+-spec all(permitio:client(), Project :: binary(), list_options()) ->
+             permitio_pages:iterator(permitio_models:environment_read()).
+-spec copy(permitio:client(),
+           Project :: binary(),
+           Environment :: binary(),
+           permitio_models:environment_copy()) ->
+              {ok, permitio_models:environment_read()} | {error, permitio:error()}.
+-spec create(permitio:client(), Project :: binary(), permitio_models:environment_create()) ->
+                {ok, permitio_models:environment_read()} | {error, permitio:error()}.
+-spec delete(permitio:client(), Project :: binary(), Environment :: binary()) ->
+                ok | {error, permitio:error()}.
+-spec get(permitio:client(), Project :: binary(), Environment :: binary()) ->
+             {ok, permitio_models:environment_read()} | {error, permitio:error()}.
+-spec get_copy_result(permitio:client(),
+                      Project :: binary(),
+                      Environment :: binary(),
+                      TaskId :: binary()) ->
+                         {ok, permitio_models:task_result_environment_read()} |
+                         {error, permitio:error()}.
+-spec get_copy_result(permitio:client(),
+                      Project :: binary(),
+                      Environment :: binary(),
+                      TaskId :: binary(),
+                      #{wait => 0..60000}) ->
+                         {ok, permitio_models:task_result_environment_read()} |
+                         {error, permitio:error()}.
+-spec list(permitio:client(), Project :: binary()) ->
+              {ok, permitio_pages:page(permitio_models:environment_read())} |
+              {error, permitio:error()}.
+-spec list(permitio:client(), Project :: binary(), list_options()) ->
+              {ok, permitio_pages:page(permitio_models:environment_read())} |
+              {error, permitio:error()}.
+-spec start_copy(permitio:client(),
+                 Project :: binary(),
+                 Environment :: binary(),
+                 permitio_models:environment_copy()) ->
+                    {ok, permitio_models:task_result_environment_read()} | {error, permitio:error()}.
+-spec start_copy(permitio:client(),
+                 Project :: binary(),
+                 Environment :: binary(),
+                 permitio_models:environment_copy(),
+                 #{wait => 0..60000}) ->
+                    {ok, permitio_models:task_result_environment_read()} | {error, permitio:error()}.
+-spec stats(permitio:client(), Project :: binary(), Environment :: binary()) ->
+               {ok, permitio_models:environment_with_statistics()} | {error, permitio:error()}.
+-spec update(permitio:client(),
+             Project :: binary(),
+             Environment :: binary(),
+             permitio_models:environment_update()) ->
+                {ok, permitio_models:environment_read()} | {error, permitio:error()}.
+
+-module(permitio_groups).
+-type list_options() ::
+          #{resource => binary(),
+            search => binary(),
+            tenant => binary(),
+            page => pos_integer(),
+            per_page => pos_integer()}.
+-type page_options() :: #{page => pos_integer(), per_page => pos_integer()}.
+-spec all(permitio:client()) -> permitio_pages:iterator(permitio_models:group_read()).
+-spec all(permitio:client(), list_options()) ->
+             permitio_pages:iterator(permitio_models:group_read()).
+-spec all_children(permitio:client(), Group :: binary()) ->
+                      permitio_pages:iterator(permitio_models:group_read()).
+-spec all_children(permitio:client(), Group :: binary(), page_options()) ->
+                      permitio_pages:iterator(permitio_models:group_read()).
+-spec all_parents(permitio:client(), Group :: binary()) ->
+                     permitio_pages:iterator(permitio_models:group_read()).
+-spec all_parents(permitio:client(), Group :: binary(), page_options()) ->
+                     permitio_pages:iterator(permitio_models:group_read()).
+-spec all_roles(permitio:client(), Group :: binary()) ->
+                   permitio_pages:iterator(permitio_models:group_role_read()).
+-spec all_roles(permitio:client(), Group :: binary(), page_options()) ->
+                   permitio_pages:iterator(permitio_models:group_role_read()).
+-spec all_users(permitio:client(), Group :: binary()) ->
+                   permitio_pages:iterator(permitio_models:group_user_read()).
+-spec all_users(permitio:client(), Group :: binary(), page_options()) ->
+                   permitio_pages:iterator(permitio_models:group_user_read()).
+-spec assign_role_to_group(permitio:client(), Group :: binary(), permitio_models:group_add_role()) ->
+                              {ok, permitio_models:group_with_members()} | {error, permitio:error()}.
+-spec assign_user_to_group(permitio:client(),
+                           User :: binary(),
+                           Group :: binary(),
+                           permitio_models:group_assign_user()) ->
+                              {ok, permitio_models:group_with_members()} | {error, permitio:error()}.
+-spec create(permitio:client(), permitio_models:group_create()) ->
+                {ok, permitio_models:group_with_members()} | {error, permitio:error()}.
+-spec delete(permitio:client(), Group :: binary()) -> ok | {error, permitio:error()}.
+-spec get(permitio:client(), Group :: binary()) ->
+             {ok, permitio_models:group_read()} | {error, permitio:error()}.
+-spec join_group(permitio:client(), Member :: binary(), permitio_models:group_assignment()) ->
+                    {ok, permitio_models:group_with_members()} | {error, permitio:error()}.
+-spec leave_group(permitio:client(), Member :: binary(), permitio_models:group_assignment()) ->
+                     ok | {error, permitio:error()}.
+-spec list(permitio:client()) ->
+              {ok, permitio_pages:page(permitio_models:group_read())} | {error, permitio:error()}.
+-spec list(permitio:client(), list_options()) ->
+              {ok, permitio_pages:page(permitio_models:group_read())} | {error, permitio:error()}.
+-spec list_children(permitio:client(), Group :: binary()) ->
+                       {ok, permitio_pages:page(permitio_models:group_read())} |
+                       {error, permitio:error()}.
+-spec list_children(permitio:client(), Group :: binary(), page_options()) ->
+                       {ok, permitio_pages:page(permitio_models:group_read())} |
+                       {error, permitio:error()}.
+-spec list_parents(permitio:client(), Group :: binary()) ->
+                      {ok, permitio_pages:page(permitio_models:group_read())} |
+                      {error, permitio:error()}.
+-spec list_parents(permitio:client(), Group :: binary(), page_options()) ->
+                      {ok, permitio_pages:page(permitio_models:group_read())} |
+                      {error, permitio:error()}.
+-spec list_roles(permitio:client(), Group :: binary()) ->
+                    {ok, permitio_pages:page(permitio_models:group_role_read())} |
+                    {error, permitio:error()}.
+-spec list_roles(permitio:client(), Group :: binary(), page_options()) ->
+                    {ok, permitio_pages:page(permitio_models:group_role_read())} |
+                    {error, permitio:error()}.
+-spec list_users(permitio:client(), Group :: binary()) ->
+                    {ok, permitio_pages:page(permitio_models:group_user_read())} |
+                    {error, permitio:error()}.
+-spec list_users(permitio:client(), Group :: binary(), page_options()) ->
+                    {ok, permitio_pages:page(permitio_models:group_user_read())} |
+                    {error, permitio:error()}.
+-spec remove_role_from_group(permitio:client(), Group :: binary(), permitio_models:group_add_role()) ->
+                                ok | {error, permitio:error()}.
+-spec remove_user_from_group(permitio:client(),
+                             User :: binary(),
+                             Group :: binary(),
+                             permitio_models:group_assign_user()) ->
+                                ok | {error, permitio:error()}.
+
+-module(permitio_models).
+-type access_request_create_details() ::
+          #{resource => binary(),
+            resource_instance => binary(),
+            role := binary(),
+            tenant := binary()}.
+-type access_request_details() ::
+          #{elements_config_id := binary() | null,
+            resource := binary(),
+            resource_instance := binary() | null,
+            role := binary(),
+            tenant := binary()}.
+-type access_request_list_item() ::
+          #{details := access_request_details(),
+            created_at := binary(),
+            environment_id := binary(),
+            id := binary(),
+            organization_id := binary(),
+            project_id := binary(),
+            reason := binary() | null,
+            requesting_user_email := permitio:hidden(binary()) | null,
+            requesting_user_first_name := permitio:hidden(binary()) | null,
+            requesting_user_id := binary() | null,
+            requesting_user_last_name := permitio:hidden(binary()) | null,
+            reviewed_at := binary() | null,
+            reviewer_comment := binary() | null,
+            reviewer_user_id := binary() | null,
+            status := request_status(),
+            type := request_type(),
+            updated_at := binary()}.
+-type access_request_read() ::
+          #{details := access_request_details(),
+            created_at := binary(),
+            environment_id := binary(),
+            id := binary(),
+            organization_id := binary(),
+            project_id := binary(),
+            reason := binary() | null,
+            requesting_user_id := binary() | null,
+            reviewed_at := binary() | null,
+            reviewer_comment := binary() | null,
+            reviewer_user_id := binary() | null,
+            status := request_status(),
+            type := request_type(),
+            updated_at := binary()}.
+-type access_request_review() :: #{reviewer_comment => binary(), role => binary()}.
+-type access_request_review_deny() :: #{reviewer_comment => binary()}.
+-type access_request_user_create() ::
+          #{details := access_request_create_details(), reason => binary()}.
+-type action_block_editable() ::
+          #{attributes => json_object() | permitio:hidden(json_object()) | null,
+            description => binary() | null,
+            name => binary()}.
+-type action_block_read() ::
+          #{attributes := permitio:hidden(#{binary() => json()}) | null,
+            description := binary() | null,
+            id := binary(),
+            key := binary() | null,
+            name := binary() | null}.
+-type api_error_code() :: binary().
+-type api_key_create() ::
+          #{access_level => member_access_level(),
+            environment_id => binary(),
+            name => binary(),
+            object_type => api_key_object_type(),
+            organization_id := binary(),
+            owner_type => api_key_owner_type(),
+            project_id => binary()}.
+-type api_key_object_type() :: binary().
+-type api_key_owner_type() :: binary().
+-type api_key_read() ::
+          #{access_level := member_access_level(),
+            created_at := binary(),
+            environment := environment_read() | null,
+            environment_id := binary() | null,
+            id := binary(),
+            last_used_at := binary() | null,
+            name := binary() | null,
+            object_type := api_key_object_type(),
+            organization_id := binary(),
+            owner_type := api_key_owner_type(),
+            project := project_read() | null,
+            project_id := binary() | null,
+            secret := permitio:hidden(binary()) | null}.
+-type attribute_block_editable() :: #{description => binary() | null, type := attribute_type()}.
+-type attribute_block_read() ::
+          #{description := binary() | null,
+            id := binary(),
+            key := binary() | null,
+            type := attribute_type()}.
+-type attribute_type() :: binary().
+-type audit_log_action() ::
+          #{created_at := binary(),
+            id := binary(),
+            key := binary(),
+            name := binary() | null,
+            updated_at := binary()}.
+-type audit_log_detailed_read() ::
+          #{action := binary() | null,
+            context := permitio:hidden(json()) | null,
+            decision := boolean() | null,
+            environment_id := binary(),
+            id := binary(),
+            input := permitio:hidden(json()) | null,
+            objects := audit_log_objects() | null,
+            organization_id := binary(),
+            pdp_config_id := binary() | null,
+            project_id := binary(),
+            query := binary() | null,
+            raw_data := permitio:hidden(#{binary() => json()}),
+            resource_type := binary() | null,
+            result := permitio:hidden(json()) | null,
+            tenant := binary() | null,
+            timestamp := binary(),
+            user_email := permitio:hidden(binary()) | null,
+            user_key := binary() | null,
+            user_name := permitio:hidden(binary()) | null}.
+-type audit_log_objects() ::
+          #{action_object := audit_log_action() | null,
+            environment_object := permitio:hidden(#{binary() => json()}) | null,
+            organization_object := permitio:hidden(#{binary() => json()}) | null,
+            pdp_config_object := permitio:hidden(#{binary() => json()}) | null,
+            project_object := permitio:hidden(#{binary() => json()}) | null,
+            resource_type_object := audit_log_resource() | null,
+            tenant_object := audit_log_tenant() | null,
+            user_object := audit_log_user() | null}.
+-type audit_log_query_type() :: binary().
+-type audit_log_read() ::
+          #{action := binary() | null,
+            context := permitio:hidden(json()) | null,
+            decision := boolean() | null,
+            environment_id := binary(),
+            id := binary(),
+            input := permitio:hidden(json()) | null,
+            organization_id := binary(),
+            pdp_config_id := binary() | null,
+            project_id := binary(),
+            query := binary() | null,
+            resource_type := binary() | null,
+            result := permitio:hidden(json()) | null,
+            tenant := binary() | null,
+            timestamp := binary(),
+            user_email := permitio:hidden(binary()) | null,
+            user_key := binary() | null,
+            user_name := permitio:hidden(binary()) | null}.
+-type audit_log_resource() ::
+          #{attributes := [audit_log_resource_attribute()] | null,
+            created_at := binary(),
+            id := binary(),
+            key := binary(),
+            name := binary() | null,
+            updated_at := binary()}.
+-type audit_log_resource_attribute() :: #{key := binary(), type := attribute_type()}.
+-type audit_log_tenant() ::
+          #{attributes := permitio:hidden(#{binary() => json()}) | null,
+            created_at := binary(),
+            id := binary(),
+            key := binary(),
+            name := binary() | null,
+            updated_at := binary()}.
+-type audit_log_user() ::
+          #{assigned_roles := [binary()] | null,
+            attributes := permitio:hidden(#{binary() => json()}) | null,
+            created_at := binary(),
+            email := permitio:hidden(binary()) | null,
+            first_name := permitio:hidden(binary()) | null,
+            id := binary(),
+            key := binary(),
+            last_name := permitio:hidden(binary()) | null,
+            updated_at := binary()}.
+-type auth_mechanism() :: binary().
+-type bulk_role_assignment_report() :: #{assignments_created := integer()}.
+-type bulk_role_unassignment_report() :: #{assignments_removed := integer()}.
+-type condition_set_create() ::
+          #{conditions => json_object(),
+            description => binary(),
+            key := binary(),
+            name := binary(),
+            parent_id => binary(),
+            resource_id => binary(),
+            type => condition_set_type()}.
+-type condition_set_read() ::
+          #{conditions := #{binary() => json()},
+            created_at := binary(),
+            description := binary() | null,
+            environment_id := binary(),
+            id := binary(),
+            key := binary(),
+            name := binary(),
+            organization_id := binary(),
+            parent_id := binary() | null,
+            project_id := binary(),
+            render_issue := condition_set_render_issue_read() | null,
+            resource := resource_read() | null,
+            resource_id := binary() | null,
+            type := condition_set_type(),
+            updated_at := binary()}.
+-type condition_set_render_issue_read() ::
+          #{code := render_issue_code(), message := binary(), since := binary()}.
+-type condition_set_rule_create() ::
+          #{is_resource => boolean(),
+            is_role => boolean(),
+            permission := binary(),
+            resource_set := binary(),
+            user_set := binary()}.
+-type condition_set_rule_read() ::
+          #{created_at := binary(),
+            environment_id := binary(),
+            id := binary(),
+            key := binary(),
+            organization_id := binary(),
+            permission := binary(),
+            project_id := binary(),
+            resource_set := binary(),
+            updated_at := binary(),
+            user_set := binary()}.
+-type condition_set_rule_remove() ::
+          #{is_resource => boolean(),
+            is_role => boolean(),
+            permission := binary(),
+            resource_set := binary(),
+            user_set := binary()}.
+-type condition_set_type() :: binary().
+-type condition_set_update() ::
+          #{conditions => json_object(),
+            description => binary() | null,
+            name => binary(),
+            parent_id => binary() | null}.
+-type derived_role_block_edit() ::
+          #{users_with_role => [derived_role_rule_create()], settings => role_derivation_settings()}.
+-type derived_role_block_read() ::
+          #{id := binary(),
+            users_with_role := [derived_role_rule_read()],
+            settings := role_derivation_settings() | null}.
+-type derived_role_rule_create() ::
+          #{linked_by_relation := binary(),
+            on_resource := binary(),
+            role := binary(),
+            settings => role_derivation_settings()}.
+-type derived_role_rule_delete() ::
+          #{linked_by_relation := binary(),
+            on_resource := binary(),
+            role := binary(),
+            settings => role_derivation_settings()}.
+-type derived_role_rule_read() ::
+          #{linked_by_relation := binary(),
+            on_resource := binary(),
+            relation_id := binary(),
+            resource_id := binary(),
+            role := binary(),
+            role_id := binary(),
+            settings := role_derivation_settings() | null}.
+-type elements_config_create() ::
+          #{elements_type := elements_type(),
+            email_notifications => boolean(),
+            key := binary(),
+            name := binary(),
+            roles_to_levels := #{atom() | binary() => [binary()]},
+            settings := json_object() | permitio:hidden(json_object()),
+            webhook => webhook_create_with_elements()}.
+-type elements_config_read() ::
+          #{created_at := binary(),
+            elements_type := elements_type(),
+            email_notifications := boolean(),
+            environment_id := binary(),
+            id := binary(),
+            is_active := boolean(),
+            key := binary(),
+            name := binary(),
+            organization_id := binary(),
+            project_id := binary(),
+            roles_to_levels := #{binary() => [permission_level_role_read()]},
+            settings := permitio:hidden(#{binary() => json()}),
+            updated_at := binary(),
+            webhook := webhook_read() | null}.
+-type elements_config_update() ::
+          #{elements_type => elements_type(),
+            email_notifications => boolean(),
+            name => binary(),
+            roles_to_levels := #{atom() | binary() => [binary()]},
+            settings => json_object() | permitio:hidden(json_object()),
+            webhook => webhook_update()}.
+-type elements_login() ::
+          #{elements_token := permitio:hidden(binary()) | null,
+            error := binary() | null,
+            error_code := integer() | null,
+            extra := binary() | null,
+            redirect_url := permitio:hidden(binary()),
+            token := permitio:hidden(binary()) | null}.
+-type elements_type() :: binary().
+-type environment_copy() ::
+          #{conflict_strategy => environment_copy_conflict_strategy(),
+            delete_target_only_condition_sets => boolean(),
+            scope => environment_copy_scope(),
+            target_environment := environment_copy_target()}.
+-type environment_copy_conflict_strategy() :: binary().
+-type environment_copy_scope() ::
+          #{custom_policies => environment_copy_scope_filters(),
+            resource_sets => environment_copy_scope_filters(),
+            resources => environment_copy_scope_filters(),
+            roles => environment_copy_scope_filters(),
+            user_sets => environment_copy_scope_filters()}.
+-type environment_copy_scope_filters() :: #{exclude => [binary()], include => [binary()]}.
+-type environment_copy_target() :: #{existing => binary(), new_environment => environment_create()}.
+-type environment_create() ::
+          #{custom_branch_name => binary(),
+            description => binary(),
+            jwks => jwks_config(),
+            key := binary(),
+            name := binary(),
+            settings => json_object() | permitio:hidden(json_object())}.
+-type environment_read() ::
+          #{created_at := binary(),
+            custom_branch_name := binary() | null,
+            description := binary() | null,
+            email_configuration := binary() | null,
+            id := binary(),
+            jwks := jwks_config() | null,
+            jwks_unpinned := [binary()] | null,
+            key := binary(),
+            name := binary(),
+            organization_id := binary(),
+            project_id := binary(),
+            settings := permitio:hidden(#{binary() => json()}) | null,
+            updated_at := binary()}.
+-type environment_statistics() ::
+          #{has_decision_logs := boolean(),
+            mau := integer(),
+            policies := integer(),
+            resources := integer(),
+            roles := integer(),
+            tenants := integer(),
+            users := integer()}.
+-type environment_update() ::
+          #{custom_branch_name => binary() | null,
+            description => binary() | null,
+            jwks => jwks_config() | null,
+            name => binary(),
+            settings => json_object() | permitio:hidden(json_object()) | null}.
+-type environment_with_statistics() ::
+          #{created_at := binary(),
+            custom_branch_name := binary() | null,
+            description := binary() | null,
+            id := binary(),
+            jwks := jwks_config() | null,
+            jwks_unpinned := [binary()] | null,
+            key := binary(),
+            name := binary(),
+            organization_id := binary(),
+            pdp_configs := [pdp_config_read()],
+            project_id := binary(),
+            settings := permitio:hidden(#{binary() => json()}) | null,
+            stats := environment_statistics(),
+            updated_at := binary()}.
+-type error_details() ::
+          #{additional_info := permitio:hidden(json()) | null,
+            error_code := api_error_code(),
+            id := binary(),
+            message := binary(),
+            support_link := binary() | null,
+            title := binary()}.
+-type group_add_role() ::
+          #{resource := binary(),
+            resource_instance := binary(),
+            role := binary(),
+            tenant := binary()}.
+-type group_assign_user() :: #{tenant := binary()}.
+-type group_assignment() :: #{group_instance_key := binary()}.
+-type group_create() ::
+          #{group_instance_key := binary(),
+            group_resource_type_key => binary(),
+            group_tenant := binary()}.
+-type group_read() ::
+          #{group_instance_key := binary(),
+            group_resource_type_key := binary() | null,
+            group_tenant := binary(),
+            id := binary()}.
+-type group_role_read() ::
+          #{key := binary(),
+            resource := group_role_resource(),
+            resource_instance := group_role_resource()}.
+-type group_role_resource() :: #{id := binary(), key := binary()}.
+-type group_user_read() :: #{id := binary(), key := binary()}.
+-type group_with_members() ::
+          #{assigned_roles := [binary()] | null,
+            group_instance_key := binary(),
+            group_resource_type_key := binary() | null,
+            group_tenant := binary(),
+            users := [binary()] | null}.
+-type json() :: null | boolean() | number() | binary() | [json()] | json_object().
+-type json_object() :: #{atom() | binary() => json()}.
+-type jwks() :: #{keys := [json_object()]}.
+-type jwks_config() ::
+          #{audience => [binary()] | null,
+            issuer => [binary()] | null,
+            jwks => jwks(),
+            ttl => integer() | null,
+            url => binary(),
+            user_key_claim => binary() | null}.
+-type mapping_rule() ::
+          #{action => binary(),
+            headers =>
+                #{atom() | binary() => binary()} | permitio:hidden(#{atom() | binary() => binary()}),
+            http_method := mapping_rule_http_method(),
+            priority => integer(),
+            resource := binary(),
+            url := binary(),
+            url_type => mapping_rule_url_type()}.
+-type mapping_rule_http_method() :: binary().
+-type mapping_rule_update() ::
+          #{action => binary(),
+            headers =>
+                #{atom() | binary() => binary()} | permitio:hidden(#{atom() | binary() => binary()}),
+            http_method := mapping_rule_http_method(),
+            priority => integer(),
+            resource := binary(),
+            should_delete => boolean(),
+            url := binary(),
+            url_type => mapping_rule_url_type()}.
+-type mapping_rule_url_type() :: binary().
+-type member_access_level() :: binary().
+-type missing_user_policy() :: binary().
+-type operation_approval_create_details() ::
+          #{resource := binary(), resource_instance => binary(), tenant := binary()}.
+-type operation_approval_details() ::
+          #{elements_config_id := binary() | null,
+            resource := binary(),
+            resource_instance := binary(),
+            tenant := binary()}.
+-type operation_approval_list_item() ::
+          #{details := operation_approval_details(),
+            created_at := binary(),
+            environment_id := binary(),
+            id := binary(),
+            organization_id := binary(),
+            project_id := binary(),
+            reason := binary() | null,
+            requesting_user_email := permitio:hidden(binary()) | null,
+            requesting_user_first_name := permitio:hidden(binary()) | null,
+            requesting_user_id := binary(),
+            requesting_user_last_name := permitio:hidden(binary()) | null,
+            resource_instance_key := binary() | null,
+            resource_key := binary() | null,
+            reviewed_at := binary() | null,
+            reviewer_comment := binary() | null,
+            reviewer_user_id := binary() | null,
+            status := request_status(),
+            type := request_type(),
+            updated_at := binary()}.
+-type operation_approval_read() ::
+          #{details := operation_approval_details(),
+            created_at := binary(),
+            environment_id := binary(),
+            id := binary(),
+            organization_id := binary(),
+            project_id := binary(),
+            reason := binary() | null,
+            requesting_user_id := binary(),
+            reviewed_at := binary() | null,
+            reviewer_comment := binary() | null,
+            reviewer_user_id := binary() | null,
+            status := request_status(),
+            type := request_type(),
+            updated_at := binary()}.
+-type operation_approval_review() :: #{reviewer_comment => binary()}.
+-type operation_approval_user_create() ::
+          #{details := operation_approval_create_details(), reason => binary()}.
+-type pdp_config_read() ::
+          #{debug_audit_logs := boolean(),
+            environment_id := binary(),
+            id := binary(),
+            min_pdp_version := binary() | null,
+            name := binary() | null,
+            num_shards := integer() | null,
+            organization_id := binary(),
+            project_id := binary()}.
+-type pdp_data_refresh_request() :: #{reason => binary(), shard_id => integer()}.
+-type pdp_data_refresh_response() :: #{pdp_ids := [binary()], update_id := binary()}.
+-type permission_level_role_read() ::
+          #{id := binary(), key := binary(), name := binary(), resource_id := binary()}.
+-type policy_guard_condition_set() ::
+          #{attribute := binary(), key := binary(), operator := binary(), value := binary()}.
+-type policy_guard_rule_create() ::
+          #{action_key := binary(),
+            is_allowed := boolean(),
+            resource_key := binary(),
+            resource_set => policy_guard_condition_set(),
+            role_key => binary(),
+            user_set => policy_guard_condition_set()}.
+-type policy_guard_rule_item() ::
+          #{action_key := binary(),
+            resource_key := binary(),
+            resource_set => policy_guard_condition_set(),
+            role_key => binary(),
+            user_set => policy_guard_condition_set()}.
+-type policy_guard_rule_read() ::
+          #{action_key := binary(),
+            id := binary(),
+            is_allowed := boolean(),
+            organization_id := binary(),
+            resource_key := binary(),
+            resource_set := policy_guard_condition_set() | null,
+            role_key := binary() | null,
+            scope_id := binary(),
+            user_set := policy_guard_condition_set() | null}.
+-type policy_guard_scope_associate() :: #{project_id := binary()}.
+-type policy_guard_scope_create() ::
+          #{key := binary(), policy_guard_scope_details => [policy_guard_scope_detail_create()]}.
+-type policy_guard_scope_detail() :: #{project_id := binary()}.
+-type policy_guard_scope_detail_create() :: #{project_id := binary()}.
+-type policy_guard_scope_read() ::
+          #{id := binary(),
+            key := binary(),
+            organization_id := binary(),
+            policy_guard_scope_details := [policy_guard_scope_detail()]}.
+-type project_create() ::
+          #{active_policy_repo_id => binary(),
+            description => binary(),
+            initial_environments => [environment_create()],
+            key := binary(),
+            name := binary(),
+            settings => json_object() | permitio:hidden(json_object()),
+            urn_namespace => binary()}.
+-type project_read() ::
+          #{active_policy_repo_id := binary() | null,
+            created_at := binary(),
+            description := binary() | null,
+            id := binary(),
+            key := binary(),
+            name := binary(),
+            organization_id := binary(),
+            settings := permitio:hidden(#{binary() => json()}) | null,
+            updated_at := binary(),
+            urn_namespace := binary() | null}.
+-type project_update() ::
+          #{active_policy_repo_id => binary() | null,
+            description => binary() | null,
+            name => binary(),
+            settings => json_object() | permitio:hidden(json_object()) | null}.
+-type proxy_config_create() ::
+          #{auth_mechanism => auth_mechanism() | null,
+            key := binary(),
+            mapping_rules => [mapping_rule()],
+            name := binary(),
+            secret :=
+                permitio_proxy_configs:secret() |
+                permitio:hidden(permitio_proxy_configs:secret()) |
+                null}.
+-type proxy_config_read() ::
+          #{auth_mechanism := auth_mechanism() | null,
+            created_at := binary(),
+            environment_id := binary(),
+            id := binary(),
+            key := binary(),
+            mapping_rules := [mapping_rule()],
+            name := binary(),
+            organization_id := binary(),
+            project_id := binary(),
+            secret := permitio:hidden(permitio_proxy_configs:secret()) | null,
+            updated_at := binary()}.
+-type proxy_config_update() ::
+          #{auth_mechanism => auth_mechanism() | null,
+            mapping_rules => [mapping_rule_update()],
+            name => binary(),
+            secret =>
+                permitio_proxy_configs:secret() |
+                permitio:hidden(permitio_proxy_configs:secret()) |
+                null}.
+-type relation_block_read() :: #{resource := binary(), resource_id := binary()}.
+-type relation_create() ::
+          #{description => binary(),
+            key := binary(),
+            name := binary(),
+            subject_resource := binary()}.
+-type relation_read() ::
+          #{created_at := binary(),
+            description := binary() | null,
+            environment_id := binary(),
+            id := binary(),
+            key := binary(),
+            name := binary(),
+            object_resource := binary(),
+            object_resource_id := binary(),
+            organization_id := binary(),
+            project_id := binary(),
+            subject_resource := binary(),
+            subject_resource_id := binary(),
+            updated_at := binary()}.
+-type relation_summary() :: #{description := binary() | null, key := binary(), name := binary()}.
+-type relationship_tuple_create() ::
+          #{object_key := binary(), relation := binary(), subject := binary(), tenant => binary()}.
+-type relationship_tuple_delete() ::
+          #{object_key := binary(), relation := binary(), subject := binary()}.
+-type relationship_tuple_detailed_read() ::
+          #{created_at := binary(),
+            environment_id := binary(),
+            id := binary(),
+            object_key := binary(),
+            object_details := resource_instance_summary() | null,
+            object_id := binary() | null,
+            organization_id := binary(),
+            project_id := binary(),
+            relation := binary(),
+            relation_details := relation_summary() | null,
+            relation_id := binary(),
+            subject := binary(),
+            subject_details := resource_instance_summary() | null,
+            subject_id := binary(),
+            tenant := binary(),
+            tenant_details := tenant_summary() | null,
+            tenant_id := binary(),
+            updated_at := binary()}.
+-type relationship_tuple_read() ::
+          #{created_at := binary(),
+            environment_id := binary(),
+            id := binary(),
+            object_key := binary(),
+            object_id := binary() | null,
+            organization_id := binary(),
+            project_id := binary(),
+            relation := binary(),
+            relation_id := binary(),
+            subject := binary(),
+            subject_id := binary(),
+            tenant := binary(),
+            tenant_id := binary(),
+            updated_at := binary()}.
+-type relationship_tuple_summary() ::
+          #{object_key := binary(), relation := binary(), subject := binary()}.
+-type render_issue_code() :: binary().
+-type request_status() :: binary().
+-type request_type() :: binary().
+-type resource_action_create() ::
+          #{attributes => json_object() | permitio:hidden(json_object()),
+            description => binary(),
+            key := binary(),
+            name := binary()}.
+-type resource_action_group_create() ::
+          #{actions => [binary()],
+            attributes => json_object() | permitio:hidden(json_object()),
+            description => binary(),
+            key := binary(),
+            name := binary()}.
+-type resource_action_group_read() ::
+          #{actions := [binary()],
+            attributes := permitio:hidden(#{binary() => json()}) | null,
+            created_at := binary(),
+            description := binary() | null,
+            environment_id := binary(),
+            id := binary(),
+            key := binary(),
+            name := binary(),
+            organization_id := binary(),
+            project_id := binary(),
+            resource_id := binary(),
+            updated_at := binary()}.
+-type resource_action_group_update() ::
+          #{actions => [binary()],
+            attributes => json_object() | permitio:hidden(json_object()) | null,
+            description => binary() | null,
+            name => binary()}.
+-type resource_action_read() ::
+          #{attributes := permitio:hidden(#{binary() => json()}) | null,
+            created_at := binary(),
+            description := binary() | null,
+            environment_id := binary(),
+            id := binary(),
+            key := binary(),
+            name := binary(),
+            organization_id := binary(),
+            permission_name := binary(),
+            project_id := binary(),
+            resource_id := binary(),
+            updated_at := binary()}.
+-type resource_action_update() ::
+          #{attributes => json_object() | permitio:hidden(json_object()) | null,
+            description => binary() | null,
+            name => binary()}.
+-type resource_attribute_create() ::
+          #{description => binary(), key := binary(), type := attribute_type()}.
+-type resource_attribute_read() ::
+          #{built_in := boolean(),
+            created_at := binary(),
+            description := binary() | null,
+            environment_id := binary(),
+            id := binary(),
+            key := binary(),
+            organization_id := binary(),
+            project_id := binary(),
+            resource_id := binary(),
+            resource_key := binary(),
+            type := attribute_type(),
+            updated_at := binary()}.
+-type resource_attribute_update() :: #{description => binary() | null, type => attribute_type()}.
+-type resource_create() ::
+          #{actions := #{atom() | binary() => action_block_editable()},
+            attributes => #{atom() | binary() => attribute_block_editable()},
+            description => binary(),
+            key := binary(),
+            name := binary(),
+            relations => #{atom() | binary() => binary()},
+            roles => #{atom() | binary() => role_block_editable()},
+            type_attributes => json_object(),
+            urn => binary()}.
+-type resource_instance_create() ::
+          #{attributes => json_object() | permitio:hidden(json_object()),
+            key := binary(),
+            resource := binary(),
+            tenant := binary()}.
+-type resource_instance_detailed_read() ::
+          #{attributes := permitio:hidden(#{binary() => json()}),
+            created_at := binary(),
+            environment_id := binary(),
+            id := binary(),
+            key := binary(),
+            organization_id := binary(),
+            project_id := binary(),
+            relationships := [relationship_tuple_summary()],
+            resource := binary(),
+            resource_id := binary(),
+            tenant := binary(),
+            tenant_id := binary(),
+            updated_at := binary()}.
+-type resource_instance_read() ::
+          #{attributes := permitio:hidden(#{binary() => json()}),
+            created_at := binary(),
+            environment_id := binary(),
+            id := binary(),
+            key := binary(),
+            organization_id := binary(),
+            project_id := binary(),
+            resource := binary(),
+            resource_id := binary(),
+            tenant := binary(),
+            tenant_id := binary(),
+            updated_at := binary()}.
+-type resource_instance_summary() ::
+          #{attributes := permitio:hidden(#{binary() => json()}),
+            key := binary(),
+            resource := binary(),
+            tenant := binary()}.
+-type resource_instance_update() ::
+          #{attributes => json_object() | permitio:hidden(json_object()) | null}.
+-type resource_read() ::
+          #{action_groups := #{binary() => [binary()]},
+            actions := #{binary() => action_block_read()},
+            attributes := #{binary() => attribute_block_read()} | null,
+            created_at := binary(),
+            description := binary() | null,
+            environment_id := binary(),
+            id := binary(),
+            key := binary(),
+            name := binary(),
+            organization_id := binary(),
+            project_id := binary(),
+            relations := #{binary() => relation_block_read()},
+            roles := #{binary() => resource_role_read()} | null,
+            type_attributes := #{binary() => json()} | null,
+            updated_at := binary(),
+            urn := binary() | null}.
+-type resource_replace() ::
+          #{actions := #{atom() | binary() => action_block_editable()},
+            attributes => #{atom() | binary() => attribute_block_editable()},
+            description => binary() | null,
+            name := binary(),
+            relations => #{atom() | binary() => binary()},
+            roles => #{atom() | binary() => role_block_editable()},
+            type_attributes => json_object() | null,
+            urn => binary()}.
+-type resource_role_create() ::
+          #{attributes => json_object() | permitio:hidden(json_object()),
+            description => binary(),
+            extended_roles => [binary()],
+            granted_to => derived_role_block_edit(),
+            key := binary(),
+            name := binary(),
+            permissions => [binary()]}.
+-type resource_role_read() ::
+          #{attributes := permitio:hidden(#{binary() => json()}) | null,
+            created_at := binary(),
+            description := binary() | null,
+            environment_id := binary(),
+            extended_roles := [binary()],
+            granted_to := derived_role_block_read() | null,
+            id := binary(),
+            key := binary(),
+            name := binary(),
+            organization_id := binary(),
+            permissions := [binary()] | null,
+            project_id := binary(),
+            resource := binary(),
+            resource_id := binary(),
+            updated_at := binary()}.
+-type resource_role_update() ::
+          #{attributes => json_object() | permitio:hidden(json_object()) | null,
+            description => binary() | null,
+            extended_roles => [binary()],
+            granted_to => derived_role_block_edit() | null,
+            name => binary(),
+            permissions => [binary()]}.
+-type resource_update() ::
+          #{actions => #{atom() | binary() => action_block_editable()},
+            attributes => #{atom() | binary() => attribute_block_editable()},
+            description => binary() | null,
+            name => binary(),
+            relations => #{atom() | binary() => binary()},
+            roles => #{atom() | binary() => role_block_editable()},
+            type_attributes => json_object() | null,
+            urn => binary()}.
+-type role_assignment_create() ::
+          #{resource_instance => binary(), role := binary(), tenant => binary(), user := binary()}.
+-type role_assignment_detailed_read() ::
+          #{created_at := binary(),
+            environment_id := binary(),
+            id := binary(),
+            organization_id := binary(),
+            project_id := binary(),
+            resource_instance := role_assignment_resource_instance() | null,
+            role := role_assignment_role(),
+            tenant := role_assignment_tenant(),
+            user := role_assignment_user()}.
+-type role_assignment_read() ::
+          #{created_at := binary(),
+            environment_id := binary(),
+            id := binary(),
+            organization_id := binary(),
+            project_id := binary(),
+            resource_instance := binary() | null,
+            resource_instance_id := binary() | null,
+            role := binary(),
+            role_id := binary(),
+            tenant := binary() | null,
+            tenant_id := binary(),
+            user := binary(),
+            user_id := binary()}.
+-type role_assignment_remove() ::
+          #{resource_instance => binary(), role := binary(), tenant := binary(), user := binary()}.
+-type role_assignment_resource_instance() ::
+          #{attributes := permitio:hidden(#{binary() => json()}),
+            id := binary(),
+            key := binary(),
+            resource := binary()}.
+-type role_assignment_role() ::
+          #{id := binary(), key := binary(), name := binary(), permissions := [binary()] | null}.
+-type role_assignment_tenant() ::
+          #{attributes := permitio:hidden(#{binary() => json()}),
+            id := binary(),
+            key := binary(),
+            name := binary()}.
+-type role_assignment_user() ::
+          #{attributes := permitio:hidden(#{binary() => json()}),
+            email := permitio:hidden(binary()) | null,
+            first_name := permitio:hidden(binary()) | null,
+            id := binary(),
+            key := binary(),
+            last_name := permitio:hidden(binary()) | null}.
+-type role_block_editable() ::
+          #{attributes => json_object() | permitio:hidden(json_object()) | null,
+            description => binary() | null,
+            extended_roles => [binary()],
+            granted_to => derived_role_block_edit() | null,
+            name := binary(),
+            permissions => [binary()]}.
+-type role_create() ::
+          #{attributes => json_object() | permitio:hidden(json_object()),
+            description => binary(),
+            extended_roles => [binary()],
+            granted_to => derived_role_block_edit(),
+            key := binary(),
+            name := binary(),
+            permissions => [binary()]}.
+-type role_create_bulk() ::
+          #{attributes => json_object() | permitio:hidden(json_object()),
+            description => binary(),
+            extended_roles => [binary()],
+            granted_to => derived_role_block_edit(),
+            key := binary(),
+            name := binary(),
+            permissions => [binary()],
+            resource => binary()}.
+-type role_create_bulk_operation_result() :: #{created := [binary()], updated := [binary()]}.
+-type role_derivation_settings() :: #{no_direct_roles_on_object => boolean()}.
+-type role_read() ::
+          #{attributes := permitio:hidden(#{binary() => json()}) | null,
+            created_at := binary(),
+            description := binary() | null,
+            environment_id := binary(),
+            extended_roles := [binary()] | null,
+            granted_to := derived_role_block_read() | null,
+            id := binary(),
+            key := binary(),
+            name := binary(),
+            organization_id := binary(),
+            permissions := [binary()] | null,
+            project_id := binary(),
+            updated_at := binary()}.
+-type role_update() ::
+          #{attributes => json_object() | permitio:hidden(json_object()) | null,
+            description => binary() | null,
+            extended_roles => [binary()],
+            granted_to => derived_role_block_edit() | null,
+            name => binary(),
+            permissions => [binary()]}.
+-type search_operator() :: binary().
+-type task_result_environment_read() ::
+          #{error := error_details() | null,
+            result := environment_read() | null,
+            status := task_status(),
+            task_id := binary()}.
+-type task_result_policy_guard_scope_read() ::
+          #{error := error_details() | null,
+            result := policy_guard_scope_read() | null,
+            status := task_status(),
+            task_id := binary()}.
+-type task_status() :: binary().
+-type tenant_create() ::
+          #{attributes => json_object() | permitio:hidden(json_object()),
+            description => binary(),
+            key := binary(),
+            name := binary()}.
+-type tenant_read() ::
+          #{attributes := permitio:hidden(#{binary() => json()}),
+            created_at := binary(),
+            description := binary() | null,
+            environment_id := binary(),
+            id := binary(),
+            key := binary(),
+            last_action_at := binary(),
+            name := binary(),
+            organization_id := binary(),
+            project_id := binary(),
+            updated_at := binary()}.
+-type tenant_summary() ::
+          #{attributes := permitio:hidden(#{binary() => json()}),
+            description := binary() | null,
+            key := binary(),
+            name := binary()}.
+-type tenant_update() ::
+          #{attributes => json_object() | permitio:hidden(json_object()) | null,
+            description => binary() | null,
+            name => binary()}.
+-type user_create() ::
+          #{attributes => json_object() | permitio:hidden(json_object()),
+            email => binary() | permitio:hidden(binary()),
+            first_name => binary() | permitio:hidden(binary()),
+            key := binary(),
+            last_name => binary() | permitio:hidden(binary()),
+            role_assignments => [user_role_create()]}.
+-type user_in_tenant() ::
+          #{resource_instance_roles := [user_resource_instance_role()],
+            roles := [binary()],
+            status := user_status(),
+            tenant := binary()}.
+-type user_invite_approve() ::
+          #{attributes => json_object() | permitio:hidden(json_object()) | null,
+            email := binary() | permitio:hidden(binary()),
+            key := binary()}.
+-type user_invite_create() ::
+          #{email := binary() | permitio:hidden(binary()),
+            first_name => binary() | permitio:hidden(binary()) | null,
+            key => binary() | null,
+            last_name => binary() | permitio:hidden(binary()) | null,
+            resource_instance_id => binary() | null,
+            role_id := binary(),
+            status := user_invite_status(),
+            tenant_id := binary()}.
+-type user_invite_read() ::
+          #{created_at := binary(),
+            email := permitio:hidden(binary()),
+            environment_id := binary(),
+            first_name := permitio:hidden(binary()) | null,
+            id := binary(),
+            key := binary() | null,
+            last_name := permitio:hidden(binary()) | null,
+            organization_id := binary(),
+            project_id := binary(),
+            resource_instance_id := binary() | null,
+            role_id := binary(),
+            status := user_invite_status(),
+            tenant_id := binary(),
+            updated_at := binary()}.
+-type user_invite_status() :: binary().
+-type user_invite_update() ::
+          #{email := binary() | permitio:hidden(binary()),
+            first_name := binary() | permitio:hidden(binary()) | null,
+            key := binary() | null,
+            last_name := binary() | permitio:hidden(binary()) | null,
+            resource_instance_id := binary() | null,
+            role_id := binary(),
+            status := user_invite_status(),
+            tenant_id := binary()}.
+-type user_read() ::
+          #{associated_tenants := [user_in_tenant()],
+            attributes := permitio:hidden(#{binary() => json()}),
+            created_at := binary(),
+            email := permitio:hidden(binary()) | null,
+            environment_id := binary(),
+            first_name := permitio:hidden(binary()) | null,
+            id := binary(),
+            key := binary(),
+            last_name := permitio:hidden(binary()) | null,
+            organization_id := binary(),
+            project_id := binary(),
+            roles := [user_role()],
+            updated_at := binary()}.
+-type user_resource_instance_role() ::
+          #{resource := binary(), resource_instance := binary(), role := binary()}.
+-type user_role() :: #{role := binary(), tenant := binary()}.
+-type user_role_create() :: #{resource_instance => binary(), role := binary(), tenant => binary()}.
+-type user_role_remove() :: #{resource_instance => binary(), role := binary(), tenant := binary()}.
+-type user_status() :: binary().
+-type user_update() ::
+          #{attributes => json_object() | permitio:hidden(json_object()) | null,
+            email => binary() | permitio:hidden(binary()) | null,
+            first_name => binary() | permitio:hidden(binary()) | null,
+            last_name => binary() | permitio:hidden(binary()) | null}.
+-type webhook_create_with_elements() ::
+          #{bearer_token => binary() | permitio:hidden(binary()),
+            url := binary() | permitio:hidden(binary())}.
+-type webhook_read() ::
+          #{created_at := binary(),
+            environment_id := binary(),
+            id := binary(),
+            organization_id := binary(),
+            project_id := binary(),
+            type := webhook_type(),
+            updated_at := binary(),
+            url := permitio:hidden(binary())}.
+-type webhook_type() :: binary().
+-type webhook_update() ::
+          #{bearer_token => binary() | permitio:hidden(binary()),
+            url := binary() | permitio:hidden(binary())}.
+
+-module(permitio_pages).
+-opaque iterator(Item).
+-type page(Item) ::
+          #{items := [Item],
+            total_count := non_neg_integer() | null,
+            page_count := non_neg_integer() | null}.
+-spec fold(fun((Item, Acc) -> Acc), Acc, iterator(Item)) -> {ok, Acc} | {error, permitio:error()}.
+-spec next(iterator(Item)) -> {ok, [Item], iterator(Item)} | done | {error, permitio:error()}.
+-spec to_list(iterator(Item)) -> {ok, [Item]} | {error, permitio:error()}.
+
+-module(permitio_pdps).
+-type list_options() :: #{page => pos_integer(), per_page => pos_integer()}.
+-spec all(permitio:client()) -> permitio_pages:iterator(permitio_models:pdp_config_read()).
+-spec all(permitio:client(), list_options()) ->
+             permitio_pages:iterator(permitio_models:pdp_config_read()).
+-spec list(permitio:client()) ->
+              {ok, permitio_pages:page(permitio_models:pdp_config_read())} |
+              {error, permitio:error()}.
+-spec list(permitio:client(), list_options()) ->
+              {ok, permitio_pages:page(permitio_models:pdp_config_read())} |
+              {error, permitio:error()}.
+-spec refresh(permitio:client(), permitio_models:pdp_data_refresh_request()) ->
+                 {ok, permitio_models:pdp_data_refresh_response()} | {error, permitio:error()}.
+-spec refresh_pdp(permitio:client(), PdpId :: binary(), permitio_models:pdp_data_refresh_request()) ->
+                     {ok, permitio_models:pdp_data_refresh_response()} | {error, permitio:error()}.
+
+-module(permitio_policy_guards).
+-type list_options() :: #{page => pos_integer(), per_page => pos_integer()}.
+-spec all_rules(permitio:client(), Scope :: binary()) ->
+                   permitio_pages:iterator(permitio_models:policy_guard_rule_read()).
+-spec all_rules(permitio:client(), Scope :: binary(), list_options()) ->
+                   permitio_pages:iterator(permitio_models:policy_guard_rule_read()).
+-spec all_scopes(permitio:client()) ->
+                    permitio_pages:iterator(permitio_models:policy_guard_scope_read()).
+-spec all_scopes(permitio:client(), list_options()) ->
+                    permitio_pages:iterator(permitio_models:policy_guard_scope_read()).
+-spec associate_project(permitio:client(),
+                        Scope :: binary(),
+                        permitio_models:policy_guard_scope_associate()) ->
+                           {ok, permitio_models:task_result_policy_guard_scope_read()} |
+                           {error, permitio:error()}.
+-spec associate_project(permitio:client(),
+                        Scope :: binary(),
+                        permitio_models:policy_guard_scope_associate(),
+                        #{wait => 0..60000}) ->
+                           {ok, permitio_models:task_result_policy_guard_scope_read()} |
+                           {error, permitio:error()}.
+-spec create_rule(permitio:client(), Scope :: binary(), permitio_models:policy_guard_rule_create()) ->
+                     {ok, permitio_models:task_result_policy_guard_scope_read()} |
+                     {error, permitio:error()}.
+-spec create_rule(permitio:client(),
+                  Scope :: binary(),
+                  permitio_models:policy_guard_rule_create(),
+                  #{wait => 0..60000}) ->
+                     {ok, permitio_models:task_result_policy_guard_scope_read()} |
+                     {error, permitio:error()}.
+-spec create_scope(permitio:client(), permitio_models:policy_guard_scope_create()) ->
+                      {ok, permitio_models:policy_guard_scope_read()} | {error, permitio:error()}.
+-spec delete_rule(permitio:client(), Scope :: binary(), permitio_models:policy_guard_rule_item()) ->
+                     ok | {error, permitio:error()}.
+-spec delete_scope(permitio:client(), Scope :: binary()) -> ok | {error, permitio:error()}.
+-spec disassociate_project(permitio:client(),
+                           Scope :: binary(),
+                           permitio_models:policy_guard_scope_associate()) ->
+                              ok | {error, permitio:error()}.
+-spec get_scope(permitio:client(), Scope :: binary()) ->
+                   {ok, permitio_models:policy_guard_scope_read()} | {error, permitio:error()}.
+-spec list_rules(permitio:client(), Scope :: binary()) ->
+                    {ok, permitio_pages:page(permitio_models:policy_guard_rule_read())} |
+                    {error, permitio:error()}.
+-spec list_rules(permitio:client(), Scope :: binary(), list_options()) ->
+                    {ok, permitio_pages:page(permitio_models:policy_guard_rule_read())} |
+                    {error, permitio:error()}.
+-spec list_scopes(permitio:client()) ->
+                     {ok, permitio_pages:page(permitio_models:policy_guard_scope_read())} |
+                     {error, permitio:error()}.
+-spec list_scopes(permitio:client(), list_options()) ->
+                     {ok, permitio_pages:page(permitio_models:policy_guard_scope_read())} |
+                     {error, permitio:error()}.
+
+-module(permitio_projects).
+-type list_options() :: #{page => pos_integer(), per_page => pos_integer()}.
+-spec all(permitio:client()) -> permitio_pages:iterator(permitio_models:project_read()).
+-spec all(permitio:client(), list_options()) ->
+             permitio_pages:iterator(permitio_models:project_read()).
+-spec create(permitio:client(), permitio_models:project_create()) ->
+                {ok, permitio_models:project_read()} | {error, permitio:error()}.
+-spec delete(permitio:client(), Project :: binary()) -> ok | {error, permitio:error()}.
+-spec get(permitio:client(), Project :: binary()) ->
+             {ok, permitio_models:project_read()} | {error, permitio:error()}.
+-spec list(permitio:client()) ->
+              {ok, permitio_pages:page(permitio_models:project_read())} | {error, permitio:error()}.
+-spec list(permitio:client(), list_options()) ->
+              {ok, permitio_pages:page(permitio_models:project_read())} | {error, permitio:error()}.
+-spec update(permitio:client(), Project :: binary(), permitio_models:project_update()) ->
+                {ok, permitio_models:project_read()} | {error, permitio:error()}.
+
+-module(permitio_proxy_configs).
+-type list_options() :: #{page => pos_integer(), per_page => pos_integer()}.
+-type secret() ::
+          {bearer, binary()} |
+          {basic, User :: binary(), Password :: binary()} |
+          {headers, #{binary() => binary()}} |
+          binary() |
+          #{binary() => binary()}.
+-spec all(permitio:client()) -> permitio_pages:iterator(permitio_models:proxy_config_read()).
+-spec all(permitio:client(), list_options()) ->
+             permitio_pages:iterator(permitio_models:proxy_config_read()).
+-spec create(permitio:client(), permitio_models:proxy_config_create()) ->
+                {ok, permitio_models:proxy_config_read()} | {error, permitio:error()}.
+-spec delete(permitio:client(), ProxyConfig :: binary()) -> ok | {error, permitio:error()}.
+-spec get(permitio:client(), ProxyConfig :: binary()) ->
+             {ok, permitio_models:proxy_config_read()} | {error, permitio:error()}.
+-spec list(permitio:client()) ->
+              {ok, permitio_pages:page(permitio_models:proxy_config_read())} |
+              {error, permitio:error()}.
+-spec list(permitio:client(), list_options()) ->
+              {ok, permitio_pages:page(permitio_models:proxy_config_read())} |
+              {error, permitio:error()}.
+-spec update(permitio:client(), ProxyConfig :: binary(), permitio_models:proxy_config_update()) ->
+                {ok, permitio_models:proxy_config_read()} | {error, permitio:error()}.
+
+-module(permitio_relationship_tuples).
+-type list_options() ::
+          #{subject => binary(),
+            subject_type => binary(),
+            relation => binary(),
+            object => binary(),
+            object_type => binary(),
+            tenant => binary(),
+            page => pos_integer(),
+            per_page => pos_integer()}.
+-spec all(permitio:client()) -> permitio_pages:iterator(permitio_models:relationship_tuple_read()).
+-spec all(permitio:client(), list_options()) ->
+             permitio_pages:iterator(permitio_models:relationship_tuple_read()).
+-spec all_detailed(permitio:client()) ->
+                      permitio_pages:iterator(permitio_models:relationship_tuple_detailed_read()).
+-spec all_detailed(permitio:client(), list_options()) ->
+                      permitio_pages:iterator(permitio_models:relationship_tuple_detailed_read()).
+-spec bulk_create(permitio:client(), [permitio_models:relationship_tuple_create()]) ->
+                     ok | {error, permitio:error()}.
+-spec bulk_delete(permitio:client(), [permitio_models:relationship_tuple_delete()]) ->
+                     ok | {error, permitio:error()}.
+-spec create(permitio:client(), permitio_models:relationship_tuple_create()) ->
+                {ok, permitio_models:relationship_tuple_read()} | {error, permitio:error()}.
+-spec delete(permitio:client(), permitio_models:relationship_tuple_delete()) ->
+                ok | {error, permitio:error()}.
+-spec list(permitio:client()) ->
+              {ok, permitio_pages:page(permitio_models:relationship_tuple_read())} |
+              {error, permitio:error()}.
+-spec list(permitio:client(), list_options()) ->
+              {ok, permitio_pages:page(permitio_models:relationship_tuple_read())} |
+              {error, permitio:error()}.
+-spec list_detailed(permitio:client()) ->
+                       {ok, permitio_pages:page(permitio_models:relationship_tuple_detailed_read())} |
+                       {error, permitio:error()}.
+-spec list_detailed(permitio:client(), list_options()) ->
+                       {ok, permitio_pages:page(permitio_models:relationship_tuple_detailed_read())} |
+                       {error, permitio:error()}.
+
+-module(permitio_resource_action_groups).
+-type list_options() ::
+          #{attributes => #{atom() | binary() => binary() | number() | boolean()},
+            page => pos_integer(),
+            per_page => pos_integer()}.
+-spec all(permitio:client(), Resource :: binary()) ->
+             permitio_pages:iterator(permitio_models:resource_action_group_read()).
+-spec all(permitio:client(), Resource :: binary(), list_options()) ->
+             permitio_pages:iterator(permitio_models:resource_action_group_read()).
+-spec create(permitio:client(),
+             Resource :: binary(),
+             permitio_models:resource_action_group_create()) ->
+                {ok, permitio_models:resource_action_group_read()} | {error, permitio:error()}.
+-spec delete(permitio:client(), Resource :: binary(), ActionGroup :: binary()) ->
+                ok | {error, permitio:error()}.
+-spec get(permitio:client(), Resource :: binary(), ActionGroup :: binary()) ->
+             {ok, permitio_models:resource_action_group_read()} | {error, permitio:error()}.
+-spec list(permitio:client(), Resource :: binary()) ->
+              {ok, permitio_pages:page(permitio_models:resource_action_group_read())} |
+              {error, permitio:error()}.
+-spec list(permitio:client(), Resource :: binary(), list_options()) ->
+              {ok, permitio_pages:page(permitio_models:resource_action_group_read())} |
+              {error, permitio:error()}.
+-spec update(permitio:client(),
+             Resource :: binary(),
+             ActionGroup :: binary(),
+             permitio_models:resource_action_group_update()) ->
+                {ok, permitio_models:resource_action_group_read()} | {error, permitio:error()}.
+
+-module(permitio_resource_actions).
+-type list_options() ::
+          #{attributes => #{atom() | binary() => binary() | number() | boolean()},
+            page => pos_integer(),
+            per_page => pos_integer()}.
+-spec all(permitio:client(), Resource :: binary()) ->
+             permitio_pages:iterator(permitio_models:resource_action_read()).
+-spec all(permitio:client(), Resource :: binary(), list_options()) ->
+             permitio_pages:iterator(permitio_models:resource_action_read()).
+-spec create(permitio:client(), Resource :: binary(), permitio_models:resource_action_create()) ->
+                {ok, permitio_models:resource_action_read()} | {error, permitio:error()}.
+-spec delete(permitio:client(), Resource :: binary(), Action :: binary()) ->
+                ok | {error, permitio:error()}.
+-spec get(permitio:client(), Resource :: binary(), Action :: binary()) ->
+             {ok, permitio_models:resource_action_read()} | {error, permitio:error()}.
+-spec list(permitio:client(), Resource :: binary()) ->
+              {ok, permitio_pages:page(permitio_models:resource_action_read())} |
+              {error, permitio:error()}.
+-spec list(permitio:client(), Resource :: binary(), list_options()) ->
+              {ok, permitio_pages:page(permitio_models:resource_action_read())} |
+              {error, permitio:error()}.
+-spec update(permitio:client(),
+             Resource :: binary(),
+             Action :: binary(),
+             permitio_models:resource_action_update()) ->
+                {ok, permitio_models:resource_action_read()} | {error, permitio:error()}.
+
+-module(permitio_resource_attributes).
+-type list_options() :: #{page => pos_integer(), per_page => pos_integer()}.
+-spec all(permitio:client(), Resource :: binary()) ->
+             permitio_pages:iterator(permitio_models:resource_attribute_read()).
+-spec all(permitio:client(), Resource :: binary(), list_options()) ->
+             permitio_pages:iterator(permitio_models:resource_attribute_read()).
+-spec create(permitio:client(), Resource :: binary(), permitio_models:resource_attribute_create()) ->
+                {ok, permitio_models:resource_attribute_read()} | {error, permitio:error()}.
+-spec delete(permitio:client(), Resource :: binary(), Attribute :: binary()) ->
+                ok | {error, permitio:error()}.
+-spec get(permitio:client(), Resource :: binary(), Attribute :: binary()) ->
+             {ok, permitio_models:resource_attribute_read()} | {error, permitio:error()}.
+-spec list(permitio:client(), Resource :: binary()) ->
+              {ok, permitio_pages:page(permitio_models:resource_attribute_read())} |
+              {error, permitio:error()}.
+-spec list(permitio:client(), Resource :: binary(), list_options()) ->
+              {ok, permitio_pages:page(permitio_models:resource_attribute_read())} |
+              {error, permitio:error()}.
+-spec update(permitio:client(),
+             Resource :: binary(),
+             Attribute :: binary(),
+             permitio_models:resource_attribute_update()) ->
+                {ok, permitio_models:resource_attribute_read()} | {error, permitio:error()}.
+
+-module(permitio_resource_instances).
+-type list_options() ::
+          #{resource => binary(),
+            search => binary() | [binary()],
+            tenant => binary(),
+            page => pos_integer(),
+            per_page => pos_integer()}.
+-spec all(permitio:client()) -> permitio_pages:iterator(permitio_models:resource_instance_read()).
+-spec all(permitio:client(), list_options()) ->
+             permitio_pages:iterator(permitio_models:resource_instance_read()).
+-spec all_detailed(permitio:client()) ->
+                      permitio_pages:iterator(permitio_models:resource_instance_detailed_read()).
+-spec all_detailed(permitio:client(), list_options()) ->
+                      permitio_pages:iterator(permitio_models:resource_instance_detailed_read()).
+-spec bulk_delete(permitio:client(), Instances :: [binary()]) -> ok | {error, permitio:error()}.
+-spec bulk_replace(permitio:client(), [permitio_models:resource_instance_create()]) ->
+                      ok | {error, permitio:error()}.
+-spec create(permitio:client(), permitio_models:resource_instance_create()) ->
+                {ok, permitio_models:resource_instance_read()} | {error, permitio:error()}.
+-spec delete(permitio:client(), Instance :: binary()) -> ok | {error, permitio:error()}.
+-spec get(permitio:client(), Instance :: binary()) ->
+             {ok, permitio_models:resource_instance_read()} | {error, permitio:error()}.
+-spec list(permitio:client()) ->
+              {ok, permitio_pages:page(permitio_models:resource_instance_read())} |
+              {error, permitio:error()}.
+-spec list(permitio:client(), list_options()) ->
+              {ok, permitio_pages:page(permitio_models:resource_instance_read())} |
+              {error, permitio:error()}.
+-spec list_detailed(permitio:client()) ->
+                       {ok, permitio_pages:page(permitio_models:resource_instance_detailed_read())} |
+                       {error, permitio:error()}.
+-spec list_detailed(permitio:client(), list_options()) ->
+                       {ok, permitio_pages:page(permitio_models:resource_instance_detailed_read())} |
+                       {error, permitio:error()}.
+-spec update(permitio:client(), Instance :: binary(), permitio_models:resource_instance_update()) ->
+                {ok, permitio_models:resource_instance_read()} | {error, permitio:error()}.
+
+-module(permitio_resource_relations).
+-type list_options() :: #{page => pos_integer(), per_page => pos_integer()}.
+-spec all(permitio:client(), Resource :: binary()) ->
+             permitio_pages:iterator(permitio_models:relation_read()).
+-spec all(permitio:client(), Resource :: binary(), list_options()) ->
+             permitio_pages:iterator(permitio_models:relation_read()).
+-spec create(permitio:client(), Resource :: binary(), permitio_models:relation_create()) ->
+                {ok, permitio_models:relation_read()} | {error, permitio:error()}.
+-spec delete(permitio:client(), Resource :: binary(), Relation :: binary()) ->
+                ok | {error, permitio:error()}.
+-spec get(permitio:client(), Resource :: binary(), Relation :: binary()) ->
+             {ok, permitio_models:relation_read()} | {error, permitio:error()}.
+-spec list(permitio:client(), Resource :: binary()) ->
+              {ok, permitio_pages:page(permitio_models:relation_read())} | {error, permitio:error()}.
+-spec list(permitio:client(), Resource :: binary(), list_options()) ->
+              {ok, permitio_pages:page(permitio_models:relation_read())} | {error, permitio:error()}.
+
+-module(permitio_resource_roles).
+-type list_options() :: #{page => pos_integer(), per_page => pos_integer()}.
+-spec all(permitio:client(), Resource :: binary()) ->
+             permitio_pages:iterator(permitio_models:resource_role_read()).
+-spec all(permitio:client(), Resource :: binary(), list_options()) ->
+             permitio_pages:iterator(permitio_models:resource_role_read()).
+-spec ancestors(permitio:client(), Resource :: binary(), Role :: binary()) ->
+                   {ok, [permitio_models:resource_role_read()]} | {error, permitio:error()}.
+-spec assign_permissions(permitio:client(),
+                         Resource :: binary(),
+                         Role :: binary(),
+                         Permissions :: [binary()]) ->
+                            {ok, permitio_models:resource_role_read()} | {error, permitio:error()}.
+-spec create(permitio:client(), Resource :: binary(), permitio_models:resource_role_create()) ->
+                {ok, permitio_models:resource_role_read()} | {error, permitio:error()}.
+-spec create_role_derivation(permitio:client(),
+                             Resource :: binary(),
+                             Role :: binary(),
+                             permitio_models:derived_role_rule_create()) ->
+                                {ok, permitio_models:derived_role_rule_read()} |
+                                {error, permitio:error()}.
+-spec delete(permitio:client(), Resource :: binary(), Role :: binary()) ->
+                ok | {error, permitio:error()}.
+-spec delete_role_derivation(permitio:client(),
+                             Resource :: binary(),
+                             Role :: binary(),
+                             permitio_models:derived_role_rule_delete()) ->
+                                ok | {error, permitio:error()}.
+-spec descendants(permitio:client(), Resource :: binary(), Role :: binary()) ->
+                     {ok, [permitio_models:resource_role_read()]} | {error, permitio:error()}.
+-spec get(permitio:client(), Resource :: binary(), Role :: binary()) ->
+             {ok, permitio_models:resource_role_read()} | {error, permitio:error()}.
+-spec list(permitio:client(), Resource :: binary()) ->
+              {ok, permitio_pages:page(permitio_models:resource_role_read())} |
+              {error, permitio:error()}.
+-spec list(permitio:client(), Resource :: binary(), list_options()) ->
+              {ok, permitio_pages:page(permitio_models:resource_role_read())} |
+              {error, permitio:error()}.
+-spec remove_permissions(permitio:client(),
+                         Resource :: binary(),
+                         Role :: binary(),
+                         Permissions :: [binary()]) ->
+                            {ok, permitio_models:resource_role_read()} | {error, permitio:error()}.
+-spec update(permitio:client(),
+             Resource :: binary(),
+             Role :: binary(),
+             permitio_models:resource_role_update()) ->
+                {ok, permitio_models:resource_role_read()} | {error, permitio:error()}.
+-spec update_role_derivation_conditions(permitio:client(),
+                                        Resource :: binary(),
+                                        Role :: binary(),
+                                        permitio_models:role_derivation_settings()) ->
+                                           {ok, permitio_models:role_derivation_settings()} |
+                                           {error, permitio:error()}.
+
+-module(permitio_resources).
+-type list_options() ::
+          #{search => binary(),
+            attributes => #{atom() | binary() => binary() | number() | boolean()},
+            include_built_in => boolean(),
+            include_total_count => boolean(),
+            page => pos_integer(),
+            per_page => pos_integer()}.
+-spec all(permitio:client()) -> permitio_pages:iterator(permitio_models:resource_read()).
+-spec all(permitio:client(), list_options()) ->
+             permitio_pages:iterator(permitio_models:resource_read()).
+-spec create(permitio:client(), permitio_models:resource_create()) ->
+                {ok, permitio_models:resource_read()} | {error, permitio:error()}.
+-spec delete(permitio:client(), Resource :: binary()) -> ok | {error, permitio:error()}.
+-spec get(permitio:client(), Resource :: binary()) ->
+             {ok, permitio_models:resource_read()} | {error, permitio:error()}.
+-spec list(permitio:client()) ->
+              {ok, permitio_pages:page(permitio_models:resource_read())} | {error, permitio:error()}.
+-spec list(permitio:client(), list_options()) ->
+              {ok, permitio_pages:page(permitio_models:resource_read())} | {error, permitio:error()}.
+-spec replace(permitio:client(), Resource :: binary(), permitio_models:resource_replace()) ->
+                 {ok, permitio_models:resource_read()} | {error, permitio:error()}.
+-spec update(permitio:client(), Resource :: binary(), permitio_models:resource_update()) ->
+                {ok, permitio_models:resource_read()} | {error, permitio:error()}.
+
+-module(permitio_role_assignments).
+-type list_options() ::
+          #{user => binary() | [binary(), ...],
+            role => binary() | [binary(), ...],
+            tenant => binary() | [binary(), ...],
+            resource => binary(),
+            resource_instance => binary(),
+            include_total_count => boolean(),
+            page => pos_integer(),
+            per_page => pos_integer()}.
+-spec all(permitio:client()) -> permitio_pages:iterator(permitio_models:role_assignment_read()).
+-spec all(permitio:client(), list_options()) ->
+             permitio_pages:iterator(permitio_models:role_assignment_read()).
+-spec all_detailed(permitio:client()) ->
+                      permitio_pages:iterator(permitio_models:role_assignment_detailed_read()).
+-spec all_detailed(permitio:client(), list_options()) ->
+                      permitio_pages:iterator(permitio_models:role_assignment_detailed_read()).
+-spec assign(permitio:client(), permitio_models:role_assignment_create()) ->
+                {ok, permitio_models:role_assignment_read()} | {error, permitio:error()}.
+-spec bulk_assign(permitio:client(), [permitio_models:role_assignment_create()]) ->
+                     {ok, permitio_models:bulk_role_assignment_report()} | {error, permitio:error()}.
+-spec bulk_assign(permitio:client(),
+                  [permitio_models:role_assignment_create()],
+                  #{missing_users => permitio_models:missing_user_policy()}) ->
+                     {ok, permitio_models:bulk_role_assignment_report()} | {error, permitio:error()}.
+-spec bulk_unassign(permitio:client(), [permitio_models:role_assignment_remove()]) ->
+                       {ok, permitio_models:bulk_role_unassignment_report()} |
+                       {error, permitio:error()}.
+-spec list(permitio:client()) ->
+              {ok, permitio_pages:page(permitio_models:role_assignment_read())} |
+              {error, permitio:error()}.
+-spec list(permitio:client(), list_options()) ->
+              {ok, permitio_pages:page(permitio_models:role_assignment_read())} |
+              {error, permitio:error()}.
+-spec list_detailed(permitio:client()) ->
+                       {ok, permitio_pages:page(permitio_models:role_assignment_detailed_read())} |
+                       {error, permitio:error()}.
+-spec list_detailed(permitio:client(), list_options()) ->
+                       {ok, permitio_pages:page(permitio_models:role_assignment_detailed_read())} |
+                       {error, permitio:error()}.
+-spec unassign(permitio:client(), permitio_models:role_assignment_remove()) ->
+                  ok | {error, permitio:error()}.
+
+-module(permitio_roles).
+-type list_options() ::
+          #{attributes => #{atom() | binary() => binary() | number() | boolean()},
+            include_total_count => boolean(),
+            search => binary(),
+            page => pos_integer(),
+            per_page => pos_integer()}.
+-spec all(permitio:client()) -> permitio_pages:iterator(permitio_models:role_read()).
+-spec all(permitio:client(), list_options()) -> permitio_pages:iterator(permitio_models:role_read()).
+-spec ancestors(permitio:client(), Role :: binary()) ->
+                   {ok, [permitio_models:role_read()]} | {error, permitio:error()}.
+-spec assign_permissions(permitio:client(), Role :: binary(), Permissions :: [binary()]) ->
+                            {ok, permitio_models:role_read()} | {error, permitio:error()}.
+-spec bulk_replace(permitio:client(), [permitio_models:role_create_bulk()]) ->
+                      {ok, permitio_models:role_create_bulk_operation_result()} |
+                      {error, permitio:error()}.
+-spec create(permitio:client(), permitio_models:role_create()) ->
+                {ok, permitio_models:role_read()} | {error, permitio:error()}.
+-spec delete(permitio:client(), Role :: binary()) -> ok | {error, permitio:error()}.
+-spec descendants(permitio:client(), Role :: binary()) ->
+                     {ok, [permitio_models:role_read()]} | {error, permitio:error()}.
+-spec get(permitio:client(), Role :: binary()) ->
+             {ok, permitio_models:role_read()} | {error, permitio:error()}.
+-spec list(permitio:client()) ->
+              {ok, permitio_pages:page(permitio_models:role_read())} | {error, permitio:error()}.
+-spec list(permitio:client(), list_options()) ->
+              {ok, permitio_pages:page(permitio_models:role_read())} | {error, permitio:error()}.
+-spec remove_permissions(permitio:client(), Role :: binary(), Permissions :: [binary()]) ->
+                            {ok, permitio_models:role_read()} | {error, permitio:error()}.
+-spec update(permitio:client(), Role :: binary(), permitio_models:role_update()) ->
+                {ok, permitio_models:role_read()} | {error, permitio:error()}.
+
+-module(permitio_tenants).
+-type list_options() ::
+          #{search => binary(),
+            attributes => #{atom() | binary() => binary() | number() | boolean()},
+            include_total_count => boolean(),
+            page => pos_integer(),
+            per_page => pos_integer()}.
+-type list_tenant_users_options() ::
+          #{search => binary(),
+            role => binary(),
+            include_resource_instance_roles => boolean(),
+            page => pos_integer(),
+            per_page => pos_integer()}.
+-spec add_user(permitio:client(), Tenant :: binary(), permitio_models:user_create()) ->
+                  {ok, permitio_models:user_read()} | {error, permitio:error()}.
+-spec all(permitio:client()) -> permitio_pages:iterator(permitio_models:tenant_read()).
+-spec all(permitio:client(), list_options()) ->
+             permitio_pages:iterator(permitio_models:tenant_read()).
+-spec all_tenant_users(permitio:client(), Tenant :: binary()) ->
+                          permitio_pages:iterator(permitio_models:user_read()).
+-spec all_tenant_users(permitio:client(), Tenant :: binary(), list_tenant_users_options()) ->
+                          permitio_pages:iterator(permitio_models:user_read()).
+-spec bulk_create(permitio:client(), [permitio_models:tenant_create()]) ->
+                     ok | {error, permitio:error()}.
+-spec bulk_delete(permitio:client(), Tenants :: [binary()]) -> ok | {error, permitio:error()}.
+-spec create(permitio:client(), permitio_models:tenant_create()) ->
+                {ok, permitio_models:tenant_read()} | {error, permitio:error()}.
+-spec delete(permitio:client(), Tenant :: binary()) -> ok | {error, permitio:error()}.
+-spec get(permitio:client(), Tenant :: binary()) ->
+             {ok, permitio_models:tenant_read()} | {error, permitio:error()}.
+-spec list(permitio:client()) ->
+              {ok, permitio_pages:page(permitio_models:tenant_read())} | {error, permitio:error()}.
+-spec list(permitio:client(), list_options()) ->
+              {ok, permitio_pages:page(permitio_models:tenant_read())} | {error, permitio:error()}.
+-spec list_tenant_users(permitio:client(), Tenant :: binary()) ->
+                           {ok, permitio_pages:page(permitio_models:user_read())} |
+                           {error, permitio:error()}.
+-spec list_tenant_users(permitio:client(), Tenant :: binary(), list_tenant_users_options()) ->
+                           {ok, permitio_pages:page(permitio_models:user_read())} |
+                           {error, permitio:error()}.
+-spec remove_user(permitio:client(), Tenant :: binary(), User :: binary()) ->
+                     ok | {error, permitio:error()}.
+-spec update(permitio:client(), Tenant :: binary(), permitio_models:tenant_update()) ->
+                {ok, permitio_models:tenant_read()} | {error, permitio:error()}.
+
+-module(permitio_user_attributes).
+-type list_options() :: #{page => pos_integer(), per_page => pos_integer()}.
+-spec all(permitio:client()) -> permitio_pages:iterator(permitio_models:resource_attribute_read()).
+-spec all(permitio:client(), list_options()) ->
+             permitio_pages:iterator(permitio_models:resource_attribute_read()).
+-spec create(permitio:client(), permitio_models:resource_attribute_create()) ->
+                {ok, permitio_models:resource_attribute_read()} | {error, permitio:error()}.
+-spec delete(permitio:client(), Attribute :: binary()) -> ok | {error, permitio:error()}.
+-spec get(permitio:client(), Attribute :: binary()) ->
+             {ok, permitio_models:resource_attribute_read()} | {error, permitio:error()}.
+-spec list(permitio:client()) ->
+              {ok, permitio_pages:page(permitio_models:resource_attribute_read())} |
+              {error, permitio:error()}.
+-spec list(permitio:client(), list_options()) ->
+              {ok, permitio_pages:page(permitio_models:resource_attribute_read())} |
+              {error, permitio:error()}.
+-spec update(permitio:client(), Attribute :: binary(), permitio_models:resource_attribute_update()) ->
+                {ok, permitio_models:resource_attribute_read()} | {error, permitio:error()}.
+
+-module(permitio_user_invites).
+-type list_options() ::
+          #{role => binary(),
+            tenant => binary(),
+            search => binary(),
+            page => pos_integer(),
+            per_page => pos_integer()}.
+-spec all(permitio:client()) -> permitio_pages:iterator(permitio_models:user_invite_read()).
+-spec all(permitio:client(), list_options()) ->
+             permitio_pages:iterator(permitio_models:user_invite_read()).
+-spec approve(permitio:client(), Invite :: binary(), permitio_models:user_invite_approve()) ->
+                 {ok, permitio_models:user_read()} | {error, permitio:error()}.
+-spec create(permitio:client(), permitio_models:user_invite_create()) ->
+                {ok, permitio_models:user_invite_read()} | {error, permitio:error()}.
+-spec delete(permitio:client(), Invite :: binary()) -> ok | {error, permitio:error()}.
+-spec get(permitio:client(), Invite :: binary()) ->
+             {ok, permitio_models:user_invite_read()} | {error, permitio:error()}.
+-spec list(permitio:client()) ->
+              {ok, permitio_pages:page(permitio_models:user_invite_read())} |
+              {error, permitio:error()}.
+-spec list(permitio:client(), list_options()) ->
+              {ok, permitio_pages:page(permitio_models:user_invite_read())} |
+              {error, permitio:error()}.
+-spec update(permitio:client(), Invite :: binary(), permitio_models:user_invite_update()) ->
+                {ok, permitio_models:user_invite_read()} | {error, permitio:error()}.
+
+-module(permitio_users).
+-type list_options() ::
+          #{search => binary(),
+            search_operator => permitio_models:search_operator(),
+            role => binary(),
+            include_resource_instance_roles => boolean(),
+            page => pos_integer(),
+            per_page => pos_integer()}.
+-spec all(permitio:client()) -> permitio_pages:iterator(permitio_models:user_read()).
+-spec all(permitio:client(), list_options()) -> permitio_pages:iterator(permitio_models:user_read()).
+-spec assign_role(permitio:client(), User :: binary(), permitio_models:user_role_create()) ->
+                     {ok, permitio_models:role_assignment_read()} | {error, permitio:error()}.
+-spec bulk_create(permitio:client(), [permitio_models:user_create()]) ->
+                     ok | {error, permitio:error()}.
+-spec bulk_delete(permitio:client(), Users :: [binary()]) -> ok | {error, permitio:error()}.
+-spec bulk_replace(permitio:client(), [permitio_models:user_create()]) ->
+                      ok | {error, permitio:error()}.
+-spec create(permitio:client(), permitio_models:user_create()) ->
+                {ok, permitio_models:user_read()} | {error, permitio:error()}.
+-spec delete(permitio:client(), User :: binary()) -> ok | {error, permitio:error()}.
+-spec get(permitio:client(), User :: binary()) ->
+             {ok, permitio_models:user_read()} | {error, permitio:error()}.
+-spec get_assigned_roles(permitio:client(), User :: binary()) ->
+                            permitio_pages:iterator(permitio_models:role_assignment_read()).
+-spec get_assigned_roles(permitio:client(), User :: binary(), #{tenant => binary()}) ->
+                            permitio_pages:iterator(permitio_models:role_assignment_read()).
+-spec list(permitio:client()) ->
+              {ok, permitio_pages:page(permitio_models:user_read())} | {error, permitio:error()}.
+-spec list(permitio:client(), list_options()) ->
+              {ok, permitio_pages:page(permitio_models:user_read())} | {error, permitio:error()}.
+-spec sync(permitio:client(), permitio_models:user_create()) ->
+              {ok, #{user := permitio_models:user_read(), created := boolean()}} |
+              {error, permitio:error()}.
+-spec unassign_role(permitio:client(), User :: binary(), permitio_models:user_role_remove()) ->
+                       ok | {error, permitio:error()}.
+-spec update(permitio:client(), User :: binary(), permitio_models:user_update()) ->
+                {ok, permitio_models:user_read()} | {error, permitio:error()}.
