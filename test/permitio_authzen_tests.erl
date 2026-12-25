@@ -316,6 +316,25 @@ a_found_resource_has_no_property_tenant_test_() ->
      || Tenant <- [~"globex", #{name => ~"globex"}, [~"globex"], 1, null]
     ].
 
+%% Only the tenant of a resource is one of its properties, so for a user it is an attribute.
+a_found_subject_keeps_the_property_tenant_test() ->
+    Stored = #{~"tenant" => ~"globex", ~"team" => ~"x"},
+    Plan = [
+        {reply, 200, #{results => [#{type => ~"user", id => ~"john", properties => Stored}]}},
+        {reply, 200, #{decision => true}}
+    ],
+    permitio_fixture:run(Plan, fun(Client, Stub) ->
+        #{resource := Budget} = Question = question(),
+        {ok, [#{properties := Properties} = Found]} =
+            permitio_authzen:search_subjects(Client, ~"user", ~"read", Budget),
+        ?assertEqual(Stored, Properties()),
+        {ok, _} = permitio_authzen:evaluation(Client, Question#{subject := Found}),
+        ?assertMatch(
+            [_, {_, _, #{~"subject" := #{~"properties" := Stored}}}],
+            permitio_fixture:sent(Stub)
+        )
+    end).
+
 reads_every_page_of_a_search_test_() ->
     #{subject := John} = question(),
     Resource = #{type => ~"document", id => ~"budget", tenant => ~"acme"},

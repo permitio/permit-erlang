@@ -329,16 +329,17 @@ result(action, #{~"name" := Name}, _) when is_binary(Name) ->
     Name;
 result(action, _, Path) ->
     permitio_codec:unexpected(Path, ~"has no name");
-result(_, #{~"type" := Type, ~"id" := Id} = Item, Path) when is_binary(Type), is_binary(Id) ->
-    #{type => Type, id => Id, properties => properties(Item, Path)};
+result(What, #{~"type" := Type, ~"id" := Id} = Item, Path) when is_binary(Type), is_binary(Id) ->
+    #{type => Type, id => Id, properties => properties(What, Item, Path)};
 result(_, _, Path) ->
     permitio_codec:unexpected(Path, ~"has no type and id").
 
-%% An evaluation would take a stored attribute with the name `tenant` for the tenant.
-properties(Item, Path) ->
+%% An evaluation would take an attribute of the resource with the name `tenant` for the tenant.
+properties(What, Item, Path) ->
     case maps:get(~"properties", Item, null) of
         null -> permitio_hidden:wrap(#{});
-        #{} = Properties -> permitio_hidden:wrap(maps:remove(~"tenant", Properties));
+        #{} = Own when What =:= resource -> permitio_hidden:wrap(maps:remove(~"tenant", Own));
+        #{} = Own -> permitio_hidden:wrap(Own);
         _ -> permitio_codec:unexpected(permitio_codec:at(Path, ~"properties"), ~"is not a map")
     end.
 
