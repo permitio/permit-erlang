@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Uses the package in copies of the projects in test/consumer, one for rebar3 and one for Mix. Each
+# Uses the package in copies of the projects in tools/consumer, one for rebar3 and one for Mix. Each
 # makes three calls against the stub server of the spec kit. CI also needs Mix. It changes nothing
 # here.
 if [[ $# -lt 1 || $# -gt 2 || (-d $1 && $# -ne 1) || (! -d $1 && $# -ne 2) ]]; then
@@ -22,13 +22,13 @@ else
 fi
 cd "$(dirname "${BASH_SOURCE[0]}")/.."
 work=$(mktemp -d)
-cp -R test/consumer/. "$work"
+cp -R tools/consumer/. "$work"
 
 # Replaces the requirement of the package in a copied file.
 requirement='"~> 1.0"'
 require() {
   text=$(<"$work/$1")
-  if [[ $text != *"$requirement"* ]]; then fail "test/consumer/$1 does not have $requirement."; fi
+  if [[ $text != *"$requirement"* ]]; then fail "tools/consumer/$1 does not have $requirement."; fi
   printf '%s\n' "${text/"$requirement"/$2}" >"$work/$1"
 }
 

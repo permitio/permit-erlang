@@ -46,10 +46,10 @@ that is not cleaned, and use synthetic users in tests.
 | `src/generated` | Written by `python3 api-specs/kit.py models` from the spec. Do not edit it. |
 | `api-specs` | The pinned API specs, the list of operations, and the wire cases that other SDKs have too |
 | `test` | The tests. `permitio_conformance_tests` plays the wire cases against the SDK. |
-| `test/consumer` | Two small projects that use the package, one for rebar3 and one for Mix |
 | `examples` | One small program for each service |
 | `docs` | Guides |
 | `tools` | Tools for the build and for CI |
+| `tools/consumer` | Two small projects that use the package, one for rebar3 and one for Mix |
 
 - To add a function for an operation of the API, follow [Add an API
   operation](docs/adding-operations.md).
@@ -57,7 +57,7 @@ that is not cleaned, and use synthetic users in tests.
   tools/api_snapshot.escript write` with OTP 29, and review the difference. Within a major version,
   a public function, a type and the key of a map stay as they are.
 - The package has all files of `src` and the few others that [rehearse.sh](tools/rehearse.sh) lists.
-  `bash tools/rehearse.sh` builds it and uses it in the two projects of `test/consumer`.
+  `bash tools/rehearse.sh` builds it and uses it in the two projects of `tools/consumer`.
 - `bash tools/docs.sh` builds the pages of `permitio.hexdocs.pm` in `doc`. It fails if ExDoc warns.
   A page can link a file of the repository only by its whole address on GitHub, unless the file is
   a page itself. `rebar.config` lists the pages.

@@ -31,7 +31,7 @@ gh workflow run release.yml --repo permitio/permit-erlang --ref main -f version=
 
 This checks the version, the changelog, `CI` and the environment. Then it builds the package and its
 docs, compares the files with the list in `tools/rehearse.sh`, and uses the package in the two
-projects in `test/consumer`, one for rebar3 and one for Mix. Each makes three calls against a local
+projects in `tools/consumer`, one for rebar3 and one for Mix. Each makes three calls against a local
 server. A rehearsal publishes nothing, needs no approval and posts nothing to Slack. The summary of
 the run has the SHA-256 of the package.
 

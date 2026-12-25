@@ -98,7 +98,7 @@ jobs:
         env:
           COVERAGE: ${{ matrix.otp == '29.2' && '95' || '' }}
           # EUnit succeeds without tests. Raise this number with the number of tests.
-          FEWEST_TESTS: '4100'
+          FEWEST_TESTS: '8669'
         run: bash .github/scripts/test-erlang.sh
 
   package:
