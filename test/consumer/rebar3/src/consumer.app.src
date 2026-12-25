@@ -1,0 +1,6 @@
+{application, consumer, [
+    {description, "An application that uses the package permitio"},
+    {vsn, "0.1.0"},
+    {registered, []},
+    {applications, [kernel, stdlib, permitio]}
+]}.
