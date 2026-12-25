@@ -160,7 +160,9 @@ user(User, Path) when is_map(User) ->
         free(attributes, User, Path)
     );
 user(_, Path) ->
-    permitio_codec:refuse(Path, ~"must be a key or a map with a key").
+    permitio_codec:refuse(
+        Path, ~"must be text as a binary, such as ~\"alice\", or a map with a key"
+    ).
 
 -spec resource(permitio_config:settings(), term(), Path :: iodata(), form()) -> json_map().
 resource(Settings, Text, Path, Form) when is_binary(Text) ->
@@ -182,7 +184,9 @@ resource(#{default_tenant := Default}, Resource, Path, Form) when is_map(Resourc
     Json = lists:foldl(fun maps:merge/2, Texts#{~"type" => Type}, Parts),
     tenant(maps:get(~"tenant", Json, Default), Json, Path, Form);
 resource(_, _, Path, _) ->
-    permitio_codec:refuse(Path, ~"must be a type, a type:key or a map with a type").
+    permitio_codec:refuse(
+        Path, ~"must be text as a binary, such as ~\"document:report-7\", or a map with a type"
+    ).
 
 tenant(none, _, Path, one_tenant) ->
     permitio_codec:refuse(Path, ~"has no tenant, and the client has no default tenant");

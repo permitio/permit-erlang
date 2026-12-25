@@ -267,7 +267,7 @@ asks_about_objects_in_their_order_test() ->
 %% What a check refuses
 
 refuses_a_wrong_user_test_() ->
-    Other = ~"must be a key or a map with a key",
+    Other = ~"must be text as a binary, such as ~\"alice\", or a map with a key",
     [
         {Expected, ?_assertEqual(Expected, refused(fun() -> check(question(#{user => User})) end))}
      || {User, Expected} <- [
@@ -328,7 +328,7 @@ refuses_a_wrong_action_test_() ->
 %% An empty key would turn a check of one object into a check of its whole type.
 refuses_a_wrong_resource_test_() ->
     Type = #{type => ~"document"},
-    Other = ~"must be a type, a type:key or a map with a type",
+    Other = ~"must be text as a binary, such as ~\"document:report-7\", or a map with a type",
     [
         {Expected, ?_assertEqual(Expected, refused(fun() -> resource(Resource) end))}
      || {Resource, Expected} <- [
@@ -341,6 +341,7 @@ refuses_a_wrong_resource_test_() ->
             {null, <<"resource ", Other/binary>>},
             {undefined, <<"resource ", Other/binary>>},
             {document, <<"resource ", Other/binary>>},
+            {"document", <<"resource ", Other/binary>>},
             {[], <<"resource ", Other/binary>>},
             {{~"document", ~"budget"}, <<"resource ", Other/binary>>},
             {#{}, ~"resource needs the field type"},

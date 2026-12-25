@@ -521,7 +521,7 @@ refuses_a_wrong_question_without_a_request_test_() ->
             {fun(C) -> permitio:check(C, ~"", ~"read", ~"document") end, ~"check: user is blank"},
             {
                 fun(C) -> permitio:check(C, null, ~"read", ~"document") end,
-                ~"check: user must be a key or a map with a key"
+                ~"check: user must be text as a binary, such as ~\"alice\", or a map with a key"
             },
             {
                 fun(C) -> permitio:check(C, #{key => undefined}, ~"read", ~"document") end,
@@ -586,7 +586,10 @@ refuses_a_wrong_question_without_a_request_test_() ->
                     Options = #{resource => fun(_) -> undefined end},
                     permitio:filter_objects(C, ~"a", ~"read", [a], Options)
                 end,
-                ~"bulk_check: objects[0] must be a type, a type:key or a map with a type"
+                <<
+                    "bulk_check: objects[0] must be text as a binary, such as ",
+                    "~\"document:report-7\", or a map with a type"
+                >>
             },
             {
                 fun(C) -> permitio:check_in_all_tenants(C, ~"a", ~"", ~"document") end,
