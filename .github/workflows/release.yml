@@ -86,8 +86,7 @@ jobs:
     needs: [validate, package]
     if: inputs.publish
     runs-on: ubuntu-24.04
-    # Hex waits for a second approval on hex.pm. See PUBLISHING.md.
-    timeout-minutes: 180
+    timeout-minutes: 200
     # A person approves this job. Hex trusts only this environment of this workflow.
     environment: hex
     permissions:
@@ -120,6 +119,9 @@ jobs:
           name: release
           path: release
       - name: Publish the package and its docs
+        # Hex waits for a second approval on hex.pm. Without one, this step fails, and the job can run
+        # again. The limit of the job would cancel it. See PUBLISHING.md.
+        timeout-minutes: 180
         env:
           DIGEST: ${{ needs.package.outputs.digest }}
         run: bash .github/scripts/publish-package.sh

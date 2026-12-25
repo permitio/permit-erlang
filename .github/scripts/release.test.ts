@@ -397,7 +397,13 @@ interface Job {
   if?: string;
   environment?: string;
   permissions?: Record<string, string>;
-  steps: { uses?: string; run?: string; with?: Record<string, string> }[];
+  'timeout-minutes': number;
+  steps: {
+    uses?: string;
+    run?: string;
+    with?: Record<string, string>;
+    'timeout-minutes'?: number;
+  }[];
 }
 
 const { on, jobs } = parse(readFileSync('.github/workflows/release.yml', 'utf8')) as {
@@ -448,6 +454,14 @@ test('only the approved job can publish, and it checks the approval first', () =
     // Mix, the consumers and ExDoc do not run next to the token.
     for (const { with: inputs } of steps) assert.ok(!Object.hasOwn(inputs ?? {}, 'elixir-version'));
   }
+});
+
+test('a version that nobody approves fails the job, so that it can run again', () => {
+  const { 'timeout-minutes': limit, steps } = jobs['publish'] ?? assert.fail();
+  const wait = steps.find(({ run }) => run?.includes('publish-package.sh'))?.['timeout-minutes'];
+  // PUBLISHING.md says how long the job waits. Its own limit would cancel it.
+  assert.equal(wait, 180);
+  assert.ok(limit > wait);
 });
 
 test('the changelog of this checkout has notes that also work on the page of the release', () => {
