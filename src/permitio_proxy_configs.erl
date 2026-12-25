@@ -68,7 +68,7 @@ The options of `list/2` and `all/2`. All can be left out.
 
 %% The API gives this in place of a credential, and keeps the stored one if it gets this.
 -define(MASK, ~"********").
--define(WITH_SCHEME, ~"(?is)^\\s*(?:bearer|basic|token)\\s+(\\S.*)$").
+-define(SCHEME, ~"(?i)^\\s*(?:bearer|basic|token)\\s").
 -define(SHORTEST_IN_A_RULE, 8).
 
 -doc "Returns the first page of the proxy configs, as `list/2` does.".
@@ -260,16 +260,15 @@ says_the_mechanism(#{~"secret" := Text} = Json) when
 says_the_mechanism(_) ->
     true.
 
-%% What an error of the API could repeat. Most headers of a rule are ordinary text, and to replace a
-%% short one would garble other words.
+%% What an error of the API could repeat. permitio_redact also finds the `x` of `Bearer x`.
 secrets(Json) ->
-    InRules = [
-        string:trim(Value)
-     || #{~"headers" := Headers} <- maps:get(~"mapping_rules", Json, []),
-        Value <- maps:values(Headers)
-    ],
-    with_bare(texts(maps:get(~"secret", Json, null))) ++
-        [Text || Text <- with_bare(InRules), string:length(Text) >= ?SHORTEST_IN_A_RULE].
+    texts(maps:get(~"secret", Json, null)) ++
+        [
+            Value
+         || #{~"headers" := Headers} <- maps:get(~"mapping_rules", Json, []),
+            Value <- maps:values(Headers),
+            is_long(Value)
+        ].
 
 texts(null) ->
     [];
@@ -282,7 +281,7 @@ texts(Text) ->
         [_, Password] -> [Text, Password, base64:encode(Text)]
     end.
 
-%% What follows a scheme, such as in `Bearer x`, is also a credential without it.
-with_bare(Texts) ->
-    Options = [unicode, dollar_endonly, {capture, all_but_first, binary}],
-    Texts ++ [Bare || Text <- Texts, {match, [Bare]} <- [re:run(Text, ?WITH_SCHEME, Options)]].
+%% Most headers of a rule are ordinary text, and to replace a `1` would garble other words.
+is_long(Value) ->
+    Bare = re:replace(Value, ?SCHEME, ~"", [unicode, {return, binary}]),
+    string:length(string:trim(Bare)) >= ?SHORTEST_IN_A_RULE.
