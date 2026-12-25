@@ -282,6 +282,15 @@ sends_again_only_what_is_safe_test_() ->
         ]
     ].
 
+%% MIGRATION.md and the docs of sync/2 say so.
+sync_after_a_lost_reply_says_that_the_user_is_not_new_test() ->
+    Options = #{max_retries => 1, max_backoff => 0},
+    Plan = [drop, {reply, 200, user(~"a")}],
+    permitio_fixture:run(Options, Plan, fun(Client, Stub) ->
+        ?assertMatch({ok, #{created := false}}, permitio_users:sync(Client, #{key => ~"a"})),
+        ?assertMatch([{~"PUT", _, _}, {~"PUT", _, _}], permitio_fixture:sent(Stub))
+    end).
+
 changes_of_one_user_can_wait_for_the_pdp_test() ->
     User = {reply, 200, user(~"a")},
     Plan = [User, User, User, {reply, 200, assignment(~"admin")}, {reply, 204, [], ~""}],

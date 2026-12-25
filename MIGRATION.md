@@ -165,6 +165,11 @@ openapi_users_api:get_user(ctx:background(), Project, Environment, UserId, Optio
 `max_retries => 0` turns the repeats off. [The page about the HTTP
 client](docs/http-client.md#sending-a-request-again) has the complete rules.
 
+`permitio_users:sync/2` returns `created` in place of the status 201. If the reply to the first
+request is lost, the next request finds the user, and `created` is `false` although this call
+created the user. So do not use `created` for a step that must not be missed, such as a first role.
+Keep a record of that step in your own data.
+
 ### ERL-1-05: The names in a reply are atoms, and a field without a value is `null`
 
 In 1.0 a reply is a map with atoms as names, and it has all fields of its type. A field without a
@@ -575,7 +580,7 @@ These arguments and results are not the same as before:
 | --- | --- |
 | `#{params => #{search => Text}}` as the last argument | `#{search => Text}` as the last argument |
 | `#{cfg => Config, hackney_opts => Options}` | None, see [ERL-1-21](#erl-1-21-one-client) |
-| `replace_user(Ctx, Project, Environment, <<"alice">>, User)` | `permitio_users:sync(Client, User)`, which takes the key from the map. It returns a map with `user` and `created`. |
+| `replace_user(Ctx, Project, Environment, <<"alice">>, User)` | `permitio_users:sync(Client, User)`, which takes the key from the map. It returns a map with `user` and `created`. For `created`, see [ERL-1-04](#erl-1-04-one-time-limit-for-a-call-and-repeats). |
 | `unassign_role_from_user` returns the user | `permitio_users:unassign_role/3` returns `ok` |
 | `assign_set_permissions` returns a list of rules | `permitio_condition_set_rules:create/2` also returns a list, and not a page. It can be empty. |
 | `elements_login_as(Ctx, Input)` with `user_id` and `tenant_id` | `permitio_elements:login_as(Client, User, Tenant)`. The `redirect_url` of the result is a function, see [ERL-1-06](#erl-1-06-personal-data-and-credentials-in-a-reply-are-functions). |
