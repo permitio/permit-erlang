@@ -278,7 +278,8 @@ may_read(UserId, ReportId) ->
 ```
 
 An error is a map. `kind` is for a `case`, and `message` is a line for your log. It starts with the
-name of the operation, and never has the API key in it:
+name of the operation, and never has the API key in it. It quotes the text of the server, which can
+repeat a value that you sent, such as an email:
 
 | Kind | Meaning |
 | --- | --- |
