@@ -379,11 +379,17 @@ refuses_a_next_page_that_it_read_before_test_() ->
     ].
 
 one_time_limit_covers_every_page_test() ->
-    EndlessPages = fun(_) ->
-        Token = integer_to_binary(erlang:unique_integer([positive])),
-        [{stall, 100}, {reply, 200, #{results => [], page => #{next_token => Token}}}]
+    Read = counters:new(1, []),
+    TwentyPages = fun(_) ->
+        ok = counters:add(Read, 1, 1),
+        Page =
+            case counters:get(Read, 1) of
+                20 -> #{};
+                Number -> #{next_token => integer_to_binary(Number)}
+            end,
+        [{stall, 100}, {reply, 200, #{results => [], page => Page}}]
     end,
-    {{error, Error}, Sent} = ask(#{timeout => 500}, EndlessPages, searches(~"actions")),
+    {{error, Error}, Sent} = ask(#{timeout => 500}, TwentyPages, searches(~"actions")),
     ?assertMatch(#{kind := timeout}, Error),
     ?assertNotEqual(nomatch, string:find(map_get(message, Error), "500 ms")),
     ?assert(length(Sent) < 10).
