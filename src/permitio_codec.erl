@@ -4,7 +4,8 @@
 %% fields. They never hold a value, nor a name of the caller's own maps.
 
 -export([to_json/3, free/2, from_json/3, secrets/2]).
--export([text/2, not_blank/2, key/1, key/2, known/3, at/2, at_index/2, refuse/2, unexpected/2]).
+-export([text/2, is_blank/1, not_blank/2, key/1, key/2, known/3]).
+-export([at/2, at_index/2, refuse/2, unexpected/2]).
 
 %% permitio_json reads some more, because a request or a reply has levels around the free data.
 -define(MAX_LEVELS, 200).
@@ -162,12 +163,13 @@ text(Value, Path) when is_binary(Value) ->
 text(_, Path) ->
     refuse(Path, ~"must be text as a binary, such as ~\"alice\"").
 
-%% string:trim/1 leaves some spaces of Unicode, such as the one that does not break.
 -spec not_blank(binary(), Path :: iodata()) -> binary().
 not_blank(Text, Path) ->
     not is_blank(Text) orelse refuse(Path, ~"is blank"),
     Text.
 
+%% string:trim/1 leaves some spaces of Unicode, such as the one that does not break.
+-spec is_blank(binary()) -> boolean().
 is_blank(<<Char/utf8, Rest/binary>>) -> is_space(Char) andalso is_blank(Rest);
 is_blank(Rest) -> Rest =:= <<>>.
 

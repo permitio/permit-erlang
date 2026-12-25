@@ -40,6 +40,9 @@ The credential that the Permit proxy adds to a request, so that the service acce
 It also gives the proxy config its `auth_mechanism`, which is `Bearer`, `Basic` or `Headers`. So
 leave that field out.
 
+A blank credential is refused: a blank token, a blank user name with a blank password, no headers,
+or a header with a blank value. A user name or a password alone works.
+
 A reply has the text or the map of the API: the token, `user:password`, or the headers. A request
 can have this form too. A map is the same as `{headers, Headers}`. A text does not say if it is a
 token or a user name and a password. To create a proxy config with a text that has a colon, also
@@ -204,7 +207,30 @@ delete(Client, ProxyConfig) ->
 %% The credential
 
 body(Type, Given, Name) ->
-    permitio_codec:to_json(Type, with_mechanism(permitio_hidden:reveal(Given), Name), Name).
+    Config = with_mechanism(permitio_hidden:reveal(Given), Name),
+    Json = permitio_codec:to_json(Type, Config, Name),
+    _ = has_a_credential(Json, permitio_codec:at(Name, secret)),
+    Json.
+
+%% With an empty secret, the proxy would call the service without a credential.
+has_a_credential(#{~"secret" := #{} = Headers}, Path) ->
+    map_size(Headers) > 0 orelse no_credential(Path, ~"has no headers"),
+    not lists:any(fun permitio_codec:is_blank/1, maps:values(Headers)) orelse
+        no_credential(Path, ~"has a header without a value");
+%% Some services take a key as the user name or as the password alone.
+has_a_credential(#{~"secret" := Text, ~"auth_mechanism" := ~"Basic"}, Path) when is_binary(Text) ->
+    not permitio_codec:is_blank(binary:replace(Text, ~":", ~"")) orelse
+        no_credential(Path, ~"is blank");
+has_a_credential(#{~"secret" := Text}, Path) when is_binary(Text) ->
+    not permitio_codec:is_blank(Text) orelse no_credential(Path, ~"is blank");
+has_a_credential(_, _) ->
+    true.
+
+-spec no_credential(Path :: iodata(), Problem :: binary()) -> no_return().
+no_credential(Path, Problem) ->
+    permitio_codec:refuse(Path, [
+        Problem, ~". For no credential, set secret and auth_mechanism to null"
+    ]).
 
 with_mechanism(#{secret := Given} = Config, Name) ->
     case credential(Given, permitio_codec:at(Name, secret)) of

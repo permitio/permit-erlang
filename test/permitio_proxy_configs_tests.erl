@@ -403,6 +403,61 @@ refuses_test_() ->
 with_secret(Secret) ->
     fun(Client) -> update(Client, #{secret => Secret}) end.
 
+refuses_a_secret_without_a_credential_test_() ->
+    Blank = "is blank",
+    NoValue = "has a header without a value",
+    [
+        {lists:flatten(io_lib:format("~0tp", [Fields])), fun() ->
+            permitio_fixture:run([], fun(Client, Stub) ->
+                Text = iolist_to_binary([
+                    "secret ", Problem, ". For no credential, set secret and auth_mechanism to null"
+                ]),
+                ?assertEqual(
+                    <<"create_proxy_config: proxy_config.", Text/binary>>,
+                    refused(permitio_proxy_configs:create(Client, maps:merge(new(), Fields)))
+                ),
+                ?assertEqual(
+                    <<"update_proxy_config: update.", Text/binary>>, refused(update(Client, Fields))
+                ),
+                ?assertEqual([], permitio_fixture:sent(Stub))
+            end)
+        end}
+     || {Fields, Problem} <- [
+            {#{secret => {bearer, ~""}}, Blank},
+            {#{secret => {bearer, ~"  "}}, Blank},
+            {#{secret => ~""}, Blank},
+            {#{secret => fun() -> ~" " end}, Blank},
+            {#{secret => {basic, ~"", ~""}}, Blank},
+            {#{secret => {basic, ~" ", ~" "}}, Blank},
+            %% As a reply has it.
+            {#{secret => ~":", auth_mechanism => ~"Basic"}, Blank},
+            {#{secret => {headers, #{}}}, "has no headers"},
+            {#{secret => #{}}, "has no headers"},
+            {#{secret => {headers, #{~"X-Region" => ~"eu", ~"X-Key" => ~""}}}, NoValue},
+            {#{secret => #{~"X-Key" => ~" "}}, NoValue}
+        ]
+    ].
+
+%% Some services take a key as the user name or as the password alone.
+sends_a_user_or_a_password_alone_test() ->
+    permitio_fixture:run([reply(), reply(), reply()], fun(Client, Stub) ->
+        {ok, _} = permitio_proxy_configs:create(Client, (new())#{
+            secret => {basic, ?CREDENTIAL, ~""}
+        }),
+        {ok, _} = update(Client, #{secret => {basic, ?CREDENTIAL, ~""}}),
+        {ok, _} = update(Client, #{secret => {basic, ~"", ?CREDENTIAL}}),
+        User = <<?CREDENTIAL/binary, ":">>,
+        Password = <<":", ?CREDENTIAL/binary>>,
+        ?assertMatch(
+            [
+                #{~"secret" := User, ~"auth_mechanism" := ~"Basic"},
+                #{~"secret" := User, ~"auth_mechanism" := ~"Basic"},
+                #{~"secret" := Password, ~"auth_mechanism" := ~"Basic"}
+            ],
+            bodies(Stub)
+        )
+    end).
+
 %% Returns the message, which never has the credential.
 refused({error, #{kind := invalid_argument, message := Message} = Error}) ->
     ?assertNot(shows(?CREDENTIAL, Error)),
