@@ -40,6 +40,14 @@ lists_without_options_test() ->
         )
     end).
 
+an_empty_filter_is_sent_test() ->
+    permitio_fixture:run([{reply, 200, []}], fun(Client, Stub) ->
+        Filters = #{user_set => ~"", permission => ~"", resource_set => ~""},
+        ?assertMatch({ok, _}, permitio_condition_set_rules:list(Client, Filters)),
+        Target = ~"/v2/facts/p/e/set_rules?user_set=&permission=&resource_set=&page=1",
+        ?assertEqual([{~"GET", Target, none}], permitio_fixture:sent(Stub))
+    end).
+
 all_reads_page_after_page_test() ->
     Plan = [{reply, 200, [rule(~"a")]}, {reply, 200, [rule(~"b")]}, {reply, 200, []}],
     permitio_fixture:run(Plan, fun(Client, Stub) ->

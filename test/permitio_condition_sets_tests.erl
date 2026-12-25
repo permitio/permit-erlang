@@ -41,6 +41,14 @@ lists_without_options_test() ->
         )
     end).
 
+an_empty_filter_is_sent_test() ->
+    permitio_fixture:run([sets([])], fun(Client, Stub) ->
+        Filters = #{search => ~"", type => ~""},
+        ?assertMatch({ok, _}, permitio_condition_sets:list(Client, Filters)),
+        Target = ~"/v2/schema/p/e/condition_sets?search=&type=&page=1",
+        ?assertEqual([{~"GET", Target, none}], permitio_fixture:sent(Stub))
+    end).
+
 all_reads_page_after_page_test() ->
     Plan = [sets([set(~"a")]), sets([set(~"b")]), sets([])],
     permitio_fixture:run(Plan, fun(Client, Stub) ->
