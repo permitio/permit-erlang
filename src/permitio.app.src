@@ -1,0 +1,13 @@
+{application, permitio, [
+    {description, "The Permit.io SDK for Erlang: permission checks and the management API"},
+    {vsn, "1.0.0"},
+    {registered, []},
+    {applications, [kernel, stdlib, public_key, ssl]},
+    {licenses, ["Apache-2.0"]},
+    {links, [
+        {"GitHub", "https://github.com/permitio/permit-erlang"},
+        {"Changelog", "https://github.com/permitio/permit-erlang/blob/main/CHANGELOG.md"},
+        {"Permit.io docs", "https://docs.permit.io"}
+    ]},
+    {include_paths, ["MIGRATION.md"]}
+]}.

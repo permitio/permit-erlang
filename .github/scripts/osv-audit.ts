@@ -2,7 +2,6 @@ import { readFileSync } from 'node:fs';
 import { basename } from 'node:path';
 import { InputError } from '#ci/input-error.ts';
 import type { Finding } from '#ci/pnpm-audit.ts';
-import { parseLock } from '#ci/rebar-lock.ts';
 
 function object(value: unknown): Record<string, unknown> {
   if (typeof value !== 'object' || value === null || Array.isArray(value)) {
@@ -41,12 +40,14 @@ function severity(value: unknown): Finding['severity'] {
   return 'info';
 }
 
-function dependencies(lock: string): Map<string, string> {
-  try {
-    return parseLock(lock);
-  } catch {
-    throw new InputError('Cannot read locked Hex packages from rebar.lock.');
+/** The version of each package in the inventory that tools/dev_packages.escript wrote. */
+function dependencies(inventory: unknown): Map<string, string> {
+  const components = list(object(inventory)['components']).map((value) => object(value));
+  const versions = new Map(components.map((item) => [text(item['name']), text(item['version'])]));
+  if (versions.size !== components.length) {
+    throw new InputError('The inventory has two versions of a package.');
   }
+  return versions;
 }
 
 function advisories(entry: Record<string, unknown>, name: string): Finding[] {
@@ -67,20 +68,20 @@ function advisories(entry: Record<string, unknown>, name: string): Finding[] {
 
 /**
  * Validate a Hex CycloneDX report produced with OSV-Scanner's --all-packages option.
- * When invoked by CI, compare every coordinate to the lockfile before accepting a clean scan.
+ * When invoked by CI, compare every coordinate to the inventory before accepting a clean scan.
  */
-export function parseOsv(data: unknown, exitCode?: number, lock?: string): Finding[] {
+export function parseOsv(data: unknown, exitCode?: number, inventory?: unknown): Finding[] {
   const report = object(data);
   const results = list(report['results']);
   if (results.length !== 1) {
-    throw new InputError('Expected one complete OSV scan of rebar.lock.');
+    throw new InputError('Expected one complete OSV scan.');
   }
   const result = object(results[0]);
   const source = object(result['source']);
   if (source['type'] !== 'sbom' || basename(text(source['path'])) !== 'rebar.cdx.json') {
-    throw new InputError('Expected OSV results for rebar.lock.');
+    throw new InputError('Expected OSV results for the inventory.');
   }
-  const expected = lock === undefined ? null : dependencies(lock);
+  const expected = inventory === undefined ? null : dependencies(inventory);
   const findings: Finding[] = [];
   for (const value of list(result['packages'])) {
     const entry = object(value);
@@ -91,12 +92,12 @@ export function parseOsv(data: unknown, exitCode?: number, lock?: string): Findi
       throw new InputError('Expected a scanned Hex package.');
     }
     if (expected && expected.get(name) !== version) {
-      throw new InputError('OSV returned a package outside the lockfile or a duplicate.');
+      throw new InputError('OSV returned a package outside the inventory or a duplicate.');
     }
     expected?.delete(name);
     findings.push(...advisories(entry, `${name} ${version}`));
   }
-  if (expected?.size) throw new InputError('OSV skipped a locked dependency.');
+  if (expected?.size) throw new InputError('OSV skipped a package of the inventory.');
   if (exitCode !== undefined && exitCode !== (findings.length > 0 ? 1 : 0)) {
     throw new InputError('The OSV exit code disagrees with the report.');
   }
@@ -104,19 +105,21 @@ export function parseOsv(data: unknown, exitCode?: number, lock?: string): Findi
 }
 
 if (import.meta.main) {
-  const [path, status] = process.argv.slice(2);
+  const [path, status, inventory] = process.argv.slice(2);
   try {
-    if (!path || !status) throw new InputError('Provide an OSV report path and exit code.');
+    if (!path || !status || !inventory) {
+      throw new InputError('Provide an OSV report path, its exit code and the inventory.');
+    }
     const findings = parseOsv(
       JSON.parse(readFileSync(path, 'utf8')),
       Number(status),
-      readFileSync('rebar.lock', 'utf8'),
+      JSON.parse(readFileSync(inventory, 'utf8')),
     );
-    console.log(`Scanned all locked Hex dependencies. Found ${findings.length} OSV advisories.`);
+    console.log(`Scanned every Hex package. Found ${findings.length} OSV advisories.`);
     if (findings.length > 0) process.exitCode = 1;
   } catch (error) {
     console.error(
-      error instanceof InputError ? error.message : 'Cannot read OSV report or lockfile.',
+      error instanceof InputError ? error.message : 'Cannot read OSV report or inventory.',
     );
     process.exitCode = 2;
   }

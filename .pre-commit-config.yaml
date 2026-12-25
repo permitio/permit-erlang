@@ -11,7 +11,25 @@ repos:
         entry: rebar3 fmt --check
         language: system
         pass_filenames: false
-        files: '\.(erl|hrl|app\.src)$|^rebar\.config$'
+        files: '\.(erl|escript|app\.src)$|^rebar\.config$'
+      - id: spec-kit
+        name: Check the spec kit
+        entry: python3 -B api-specs/kit.py check
+        language: system
+        pass_filenames: false
+        files: '^api-specs/'
+      - id: models
+        name: Check the generated models
+        entry: python3 -B api-specs/kit.py models --check
+        language: system
+        pass_filenames: false
+        files: '^(api-specs/|src/generated/)'
+      - id: emitter-tests
+        name: Test the emitter of the models
+        entry: python3 -B -m unittest discover --failfast -s api-specs/emitter_tests -t api-specs
+        language: system
+        pass_filenames: false
+        files: '^api-specs/'
       - id: lockfile
         name: Check the workflow lockfile
         entry: >-
@@ -59,7 +77,7 @@ repos:
         # CI runs the online audits separately without exposing a token to local hooks.
         args: [--no-progress, --offline]
   - repo: https://github.com/shellcheck-py/shellcheck-py
-    rev: a6564f5d57444e123433a5c9af733e3975c77229 # frozen: v0.11.0.1-1
+    rev: 8dc88d495a00d8777322d609d3bbeb32fe16bfda # frozen: v0.12.0.1
     hooks:
       - id: shellcheck
   - repo: https://github.com/scop/pre-commit-shfmt
