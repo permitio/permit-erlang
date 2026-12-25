@@ -26,7 +26,7 @@ repos:
         files: '^(api-specs/|src/generated/)'
       - id: emitter-tests
         name: Test the emitter of the models
-        entry: python3 -B -m unittest discover -s api-specs/emitter_tests -t api-specs
+        entry: python3 -B -m unittest discover --failfast -s api-specs/emitter_tests -t api-specs
         language: system
         pass_filenames: false
         files: '^api-specs/'

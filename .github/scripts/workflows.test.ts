@@ -72,8 +72,18 @@ test('the first failure of a long job stops the whole run', () => {
     stops.map(([, { needs }]) => needs),
     ['build', 'test', 'package'],
   );
-  for (const name of ['test', 'package'] as const) {
-    assert.equal(jobs[name].strategy?.['fail-fast'], undefined);
+  // CI also runs codeql.yml, and the hooks.
+  const checks = workflows.filter(({ file }) => ['ci.yml', 'codeql.yml'].includes(file));
+  assert.equal(checks.length, 2);
+  for (const { file, jobs: all } of checks) {
+    for (const [name, { strategy }] of Object.entries(all)) {
+      assert.equal(strategy?.['fail-fast'], undefined, `${file} ${name}`);
+    }
+  }
+  for (const file of [join(FOLDER, 'ci.yml'), '.pre-commit-config.yaml']) {
+    const runs = [...readFileSync(file, 'utf8').matchAll(/-m unittest .*/gu)];
+    assert.ok(runs.length > 0, file);
+    for (const [run] of runs) assert.match(run, / --failfast /u, file);
   }
 });
 

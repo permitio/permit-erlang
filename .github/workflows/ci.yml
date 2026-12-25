@@ -75,7 +75,7 @@ jobs:
       - name: Test the spec kit
         run: |
           python3 -B api-specs/kit.py cases --check
-          python3 -B -m unittest discover -s api-specs/tests -t api-specs
+          python3 -B -m unittest discover --failfast -s api-specs/tests -t api-specs
 
   test:
     name: Erlang/OTP ${{ matrix.otp }}
