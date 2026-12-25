@@ -31,8 +31,8 @@ allows_every_check_test_() ->
             {~"/allowed_url", #{}, #{allow => true}},
             {~"/allowed/bulk", [#{}, #{}], #{allow => [#{allow => true}, #{allow => true}]}},
             {~"/access/v1/evaluation", #{}, #{decision => true}},
-            {~"/access/v1/evaluations", #{evaluations => [#{}]}, #{
-                evaluations => [#{decision => true}]
+            {~"/access/v1/evaluations", #{evaluations => [#{}, #{}]}, #{
+                evaluations => [#{decision => true}, #{decision => true}]
             }}
         ]
     ].

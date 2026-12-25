@@ -52,7 +52,16 @@ guide_test_() ->
             {Name, 0} <- Module:module_info(exports),
             lists:suffix("_test", atom_to_list(Name))
         ],
-        {"lists", fun() ->
+        {"a call that waits", fun() ->
+            Options = #{scope => unset, facts_via_pdp => true},
+            permitio_fixture:run(Options, permitio_replies:plan(), fun(Client, Stub) ->
+                Waiting = permitio:wait_for_sync(Client, 1_500),
+                {ok, _} = permitio_guide:update(Waiting, ~"a", #{first_name => ~"Ann"}),
+                ?assertMatch([{~"PATCH", ~"/facts/users/a", _}], permitio_fixture:sent(Stub)),
+                ?assertEqual([~"1.5"], permitio_fixture:header(Stub, ~"x-wait-timeout"))
+            end)
+        end},
+        {"the other functions", fun() ->
             permitio_fixture:run(permitio_replies:plan(), fun(Client, _) ->
                 {ok, #{items := [User]}} = permitio_guide:list(Client),
                 {ok, [User]} = permitio_pages:to_list(permitio_guide:all(Client, #{role => ~"a"})),
