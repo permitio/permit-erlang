@@ -94,6 +94,13 @@ get(Client, ApiKeyId) ->
         method => get,
         path => ~"/v2/api-key/{api_key_id}",
         args => #{api_key_id => ApiKeyId},
+        %% That path has the scope of the key of the client.
+        check => fun(_) ->
+            permitio_codec:to_json(string, ApiKeyId, ~"api_key_id") =/= ~"scope" orelse
+                permitio_codec:refuse(
+                    ~"api_key_id", ~"is scope, which is no key. Use the ID of an API key"
+                )
+        end,
         reply => {model, api_key_read}
     }).
 

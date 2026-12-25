@@ -147,6 +147,14 @@ refuses_test_() ->
                 "get_api_key: api_key_id " ++ Text
             },
             {
+                fun(Client) -> permitio_api_keys:get(Client, ~"scope") end,
+                "get_api_key: api_key_id is scope, which is no key. Use the ID of an API key"
+            },
+            {
+                fun(Client) -> permitio_api_keys:get(Client, fun() -> ~"scope" end) end,
+                "get_api_key: api_key_id is scope, which is no key. Use the ID of an API key"
+            },
+            {
                 fun(Client) -> permitio_api_keys:get_environment_key(Client, ~"shop", null) end,
                 "get_environment_api_key: env_id " ++ Text
             },
