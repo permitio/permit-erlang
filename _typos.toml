@@ -5,3 +5,16 @@ extend-exclude = ["api-specs/specs/*.json", "rebar.lock", "pnpm-lock.yaml"]
 [default.extend-identifiers]
 # A misspelled JSON literal that the wire cases expect to be refused.
 truE = "truE"
+
+[type.refusals]
+extend-glob = ["*_tests.erl", "decisions.md", "adding-operations.md"]
+
+[type.refusals.extend-identifiers]
+# Misspelled keys of a map, which the SDK has to refuse.
+contxt = "contxt"
+emial = "emial"
+frist_name = "frist_name"
+nmae = "nmae"
+resuorce = "resuorce"
+serach = "serach"
+tennant = "tennant"

@@ -778,7 +778,7 @@ refuses_a_body_that_no_call_can_read_test_() ->
             ~"true",
             ~"\"true\"",
             ~"{\"allow\":true",
-            ~"{\"allow\":tru",
+            ~"{\"allow\":t",
             ~"{\"allow\":true}{\"allow\":true}",
             ~"{\"allow\":true} x",
             ~"{\"allow\":true,\"allow\":true}",
