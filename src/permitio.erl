@@ -217,11 +217,14 @@ loaded, calling an old hidden value can fail. Store what `reveal/1` returns.
 -type text() :: binary() | hidden(binary()).
 
 -doc """
-The user of a check: the key, or a map with the key and what the policy can read.
+The user of a check: the key, or a map with the key and more about the user.
 
-The attributes count for this call only. In the PDP container they win over the stored attributes of
-the same name. `null` in `email`, `first_name` or `last_name` counts as not set, so a part of a user
-that this SDK read works as it is: `maps:with([key, email, attributes], User)`.
+- `attributes`: for attribute-based rules. They count for this call only. In the PDP container they
+  win over the stored attributes of the same name.
+- `email`, `first_name`, `last_name`: only your own policy code can read them. To change the email
+  that attribute-based rules read, update the user in Permit. `null` counts as not set.
+
+A part of a user that this SDK read works as it is: `maps:with([key, email, attributes], User)`.
 """.
 -type user() ::
     binary()
@@ -244,8 +247,9 @@ The resource of a check: one object, or a whole type.
   your own data, and not from the request of a user.
 - `attributes`: count for this call only. In the PDP container they win over the stored
   attributes of the same name.
-- `context`: what the policy can read about the resource. The client adds the tenant as `tenant`,
-  unless the context has that name or the call is `check_in_all_tenants/4`.
+- `context`: only your own policy code can read it, and attribute-based rules cannot. The client
+  adds the tenant as `tenant`, unless the context has that name or the call is
+  `check_in_all_tenants/4`.
 """.
 -type resource() ::
     binary()

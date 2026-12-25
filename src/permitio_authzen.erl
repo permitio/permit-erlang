@@ -29,7 +29,9 @@ The searches read every page and return all results. One time limit covers all p
 -doc """
 Who acts, such as `#{type => ~"user", id => ~"alice"}`.
 
-The properties count as the attributes of the user, for this call only.
+The PDP reads the properties `email`, `first_name` and `last_name` as those of the user, and only
+your own policy code can read them. To change the email that attribute-based rules read, update the
+user in Permit. The other properties count as the attributes of the user, for this call only.
 """.
 -type subject() :: #{
     type := binary(),

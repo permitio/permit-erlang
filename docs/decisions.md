@@ -142,6 +142,9 @@ the place, such as `bulk_check: checks[1].resource has no field tennant`.
   A resource from `search_resources` has the stored attributes of the time of the search, and an
   evaluation sends them. Use `Found#{tenant => ~"acme", properties => #{}}`, and the PDP container
   reads the current ones.
+- **`email`, `first_name` and `last_name`** of a user, also as properties of an AuthZEN subject, and
+  the `context` of a resource are only for your own policy code. Attribute-based rules do not read
+  them from the call. To change the email that these rules read, update the user in Permit.
 - **Context.** Every call sends the context of the client, merged with that of the call. In
   `bulk_check`, each check has its own. The call wins for a name that both have, and two maps under
   one name are merged in the same way.
