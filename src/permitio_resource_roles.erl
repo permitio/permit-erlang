@@ -282,7 +282,8 @@ create_role_derivation(Client, Resource, Role, Rule) ->
 Deletes a role derivation. `Resource` and `Role` are the role that users get, and the rule is as in
 `create_role_derivation/4`.
 
-The kind of the error is `not_found` if there is no such resource, role or derivation.
+The kind of the error is `not_found` if there is no such resource, role or derivation. An earlier
+attempt of the same call may have deleted the derivation, so `not_found` can mean that too.
 """.
 -spec delete_role_derivation(
     permitio:client(),

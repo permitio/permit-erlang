@@ -102,7 +102,12 @@ create(Client, Rule) ->
         reply => {list, {model, condition_set_rule_read}}
     }).
 
--doc "Deletes a rule. The kind of the error is `not_found` if there is no such rule.".
+-doc """
+Deletes a rule.
+
+The kind of the error is `not_found` if there is no such rule. An earlier attempt of the same call
+may have deleted it, so `not_found` can mean that too.
+""".
 -spec delete(permitio:client(), permitio_models:condition_set_rule_remove()) ->
     ok | {error, permitio:error()}.
 delete(Client, Rule) ->

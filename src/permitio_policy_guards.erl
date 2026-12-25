@@ -206,7 +206,8 @@ associate_project(Client, Scope, Project, Options) ->
 Removes a project from a guard scope. The permissions that the rules gave stay in the project: see
 `delete_rule/3`.
 
-The kind of the error is `not_found` if there is no such guard scope or project.
+The kind of the error is `not_found` if there is no such guard scope or project. An earlier attempt
+of the same call may have removed the project, so `not_found` can mean that too.
 
 Early access: the API can change, and this function with it, also in a minor release.
 """.
@@ -342,7 +343,8 @@ This does not undo what the rule did. A permission that it gave stays in the pro
 away, use `permitio_roles:remove_permissions/3` or `permitio_condition_set_rules:delete/2` in each
 environment.
 
-The kind of the error is `not_found` if there is no such guard scope or rule.
+The kind of the error is `not_found` if there is no such guard scope or rule. An earlier attempt of
+the same call may have deleted the rule, so `not_found` can mean that too.
 
 Early access: the API can change, and this function with it, also in a minor release.
 """.

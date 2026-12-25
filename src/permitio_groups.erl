@@ -298,7 +298,8 @@ Takes a role on an object from a group. The `tenant` of the role is the tenant o
 
 The kind of the error is `not_found` if there is no such group, role or object. If the group does
 not have the role, the call either succeeds or fails with this kind too, depending on the roles of
-the other groups.
+the other groups. An earlier attempt of the same call may have taken the role away, so `not_found`
+can mean that too.
 """.
 -spec remove_role_from_group(
     permitio:client(), Group :: binary(), permitio_models:group_add_role()

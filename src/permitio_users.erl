@@ -238,8 +238,10 @@ assign_role(Client, User, Role) ->
     }).
 
 -doc """
-Removes a role from a user. The kind of the error is `not_found` if the user does not have this role
-there.
+Removes a role from a user.
+
+The kind of the error is `not_found` if the user does not have this role there. An earlier attempt
+of the same call may have removed it, so `not_found` can mean that too.
 
 This call can wait for the PDP: see `permitio:wait_for_sync/2`.
 """.
