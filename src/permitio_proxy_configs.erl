@@ -1,5 +1,7 @@
 -module(permitio_proxy_configs).
--moduledoc "The proxy configs of an environment: the services that the Permit proxy sends requests to.".
+-moduledoc """
+The proxy configs of an environment: the services that the Permit proxy sends requests to.
+""".
 
 -export_type([secret/0]).
 

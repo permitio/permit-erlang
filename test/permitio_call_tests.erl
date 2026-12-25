@@ -78,7 +78,7 @@ puts_arguments_and_options_into_the_target_test() ->
         ok = permitio_call:run(Client, #{
             operation => ~"x",
             method => get,
-            path => ~"/v2/schema/{proj_id}/{env_id}/resources/{resource_id}/roles/{role_id}",
+            path => ~"/v2/schema/{proj_id}/{env_id}/a/{resource_id}/roles/{role_id}",
             %% A name of the scope in the arguments comes before the scope.
             args => #{resource_id => ~"a b|c", role_id => ~"é", env_id => ~"other"},
             options => {[{search, text}, {tenant, texts}], #{
@@ -89,7 +89,7 @@ puts_arguments_and_options_into_the_target_test() ->
             [
                 {
                     ~"GET",
-                    ~"/v2/schema/p/other/resources/a%20b%7Cc/roles/%C3%A9?search=%3F&tenant=t%261&tenant=t",
+                    ~"/v2/schema/p/other/a/a%20b%7Cc/roles/%C3%A9?search=%3F&tenant=t%261&tenant=t",
                     none
                 }
             ],

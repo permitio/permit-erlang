@@ -1,7 +1,7 @@
 -module(permitio_markdown).
 -moduledoc false.
-%% Takes the code blocks out of a page, and compiles the Erlang ones, so that the code in the docs is
-%% right.
+%% Takes the code blocks out of a page, and compiles the Erlang ones, so that the code in the docs
+%% is right.
 
 -export([blocks/1, compile/1]).
 -export_type([block/0, compiled/0]).
@@ -48,9 +48,10 @@ inside([{_, Line} | Rest], {_, Indent, Fence} = Start, Found) ->
 without_indent(<<" ", Line/binary>>, Indent) when Indent > 0 -> without_indent(Line, Indent - 1);
 without_indent(Line, _) -> Line.
 
-%% The code is a whole module, some functions and types of one, or expressions. Expressions become the
-%% function `run`, whose arguments are the variables that they need. A function that the code calls
-%% and does not have is one of the reader, and returns `ok`. The errors have the lines of the page.
+%% The code is a whole module, some functions and types of one, or expressions. Expressions become
+%% the function `run`, whose arguments are the variables that they need. A function that the code
+%% calls and does not have is one of the reader, and returns `ok`. The errors have the lines of the
+%% page.
 -spec compile(block()) -> {ok, compiled()} | {error, [binary()]}.
 compile({_, Line, Code}) ->
     Compiled =
@@ -79,7 +80,7 @@ compile_expressions(Code) ->
 compile_run(Text, Needs) ->
     Arity = integer_to_list(length(Needs)),
     Arguments = lists:join(", ", [atom_to_list(Name) || Name <- Needs]),
-    Run = [?HEAD, "-export([run/", Arity, "]). run(", Arguments, ") -> ", Text, "\n."],
+    Run = [?HEAD, "-export([run/", Arity, "]). run(", Arguments, ") -> ", Text, "."],
     case compile_text(Run, [], Needs) of
         {error, Errors} when Needs =:= [] ->
             case named(unbound_var, Errors) of

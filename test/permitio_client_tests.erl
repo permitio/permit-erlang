@@ -341,8 +341,8 @@ takes_a_new_connection_after_the_server_closed_the_old_one_test() ->
         })
     end).
 
-%% The process of the connection is suspended, so that it learns of the end only after it has the next
-%% request. The server did not get that request, so also a create can go to another connection.
+%% The process of the connection is suspended, so that it learns of the end only after it has the
+%% next request. The server did not get that request, so also a create can go to another connection.
 takes_another_connection_if_the_server_closed_this_one_unseen_test() ->
     Plan = [[reply(), {stall, 100}, drop], reply()],
     permitio_fixture:run(Plan, fun(Client, Stub) ->
