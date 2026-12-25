@@ -16,7 +16,19 @@ The entry gives the names: `service` is the module, `method` is the function, bo
 -export([list/1, list/2, all/1, all/2, get/2, update/3, delete/2]).
 -export_type([list_options/0]).
 
--doc "The filters and the page of `list/2`. `all/2` starts at `page`.".
+-doc """
+The options of `list/2` and `all/2`. All can be left out.
+
+- `search`: only users whose key, email, first name or last name has this text, in upper or lower
+  case. An empty text finds all.
+- `role`: only users who have this role in a tenant, as its key or ID. Roles on resource instances
+  do not count. An empty text finds the users who have no role at all, also none on a resource
+  instance.
+- `include_resource_instance_roles`: whether the `associated_tenants` of each user also have the
+  roles on resource instances. Default: `false`.
+- `page`: the number of the page, from 1. `all/2` starts there. Default: 1.
+- `per_page`: how many users a page has, at most 100. Default: 30, and 100 for `all/2`.
+""".
 -type list_options() :: #{
     search => binary(),
     role => binary(),
@@ -31,29 +43,28 @@ The entry gives the names: `service` is the module, `method` is the function, bo
     {include_resource_instance_roles, flag}
 ]).
 
--doc "Lists the users, one page at a time.".
+-doc "Returns the first page of the users, as `list/2` does.".
 -spec list(permitio:client()) ->
     {ok, permitio_pages:page(permitio_models:user_read())} | {error, permitio:error()}.
 list(Client) ->
     list(Client, #{}).
 
--doc """
-Lists the users, one page at a time.
-
-- `role`: users who have this role. An empty text finds the users without a role.
-- `per_page`: 30 by default, at most 100.
-""".
+-doc "Returns one page of the users that the options select.".
 -spec list(permitio:client(), list_options()) ->
     {ok, permitio_pages:page(permitio_models:user_read())} | {error, permitio:error()}.
 list(Client, Options) ->
     permitio_call:page(Client, list_request(Options)).
 
--doc "All users. Read them with `m:permitio_pages`.".
+-doc "Returns an iterator over all users. Read it with `m:permitio_pages`.".
 -spec all(permitio:client()) -> permitio_pages:iterator(permitio_models:user_read()).
 all(Client) ->
     all(Client, #{}).
 
--doc "All users that `Options` select, as in `list/2`.".
+-doc """
+Returns an iterator over all users that the options select. Read it with `m:permitio_pages`.
+
+A wrong option is an error of the first page.
+""".
 -spec all(permitio:client(), list_options()) ->
     permitio_pages:iterator(permitio_models:user_read()).
 all(Client, Options) ->
@@ -70,7 +81,7 @@ list_request(Options) ->
     }.
 
 -doc "Returns a user. The kind of the error is `not_found` if there is no such user.".
--spec get(permitio:client(), binary()) ->
+-spec get(permitio:client(), User :: binary()) ->
     {ok, permitio_models:user_read()} | {error, permitio:error()}.
 get(Client, User) ->
     permitio_call:run(Client, #{
@@ -83,11 +94,14 @@ get(Client, User) ->
     }).
 
 -doc """
-Changes a user. What the map leaves out stays as it is, and `null` clears a field.
+Changes a user, and returns the user after the change.
+
+What the map leaves out stays as it is, and `null` clears a field. New attributes replace all old
+ones. The kind of the error is `not_found` if there is no such user.
 
 This call can wait for the PDP: see `permitio:wait_for_sync/2`.
 """.
--spec update(permitio:client(), binary(), permitio_models:user_update()) ->
+-spec update(permitio:client(), User :: binary(), permitio_models:user_update()) ->
     {ok, permitio_models:user_read()} | {error, permitio:error()}.
 update(Client, User, Update) ->
     permitio_call:run(Client, #{
@@ -101,8 +115,13 @@ update(Client, User, Update) ->
         reply => {model, user_read}
     }).
 
--doc "Deletes a user and all role assignments of this user.".
--spec delete(permitio:client(), binary()) -> ok | {error, permitio:error()}.
+-doc """
+Deletes a user with everything that belongs to it, such as its role assignments.
+
+The kind of the error is `not_found` if there is no such user. If the call was sent again after a
+failure, a user who is gone by then counts as deleted.
+""".
+-spec delete(permitio:client(), User :: binary()) -> ok | {error, permitio:error()}.
 delete(Client, User) ->
     permitio_call:run(Client, #{
         operation => ~"delete_user",
@@ -150,9 +169,11 @@ an error map. The type `request()` in `src/permitio_call.erl` lists all that a d
   back. A field that is `secret` in `ir.json` is known already. Use `token` for a credential that
   replaces the API key, and the function `secrets` for others in the body. Test it with an error
   reply that repeats the credential.
-- **Docs.** `-doc` says what the function does, what each option means, and the kinds of errors that
-  a caller can act on. For the `stage` `early-access` it says that the API can change, and the
-  function with it, also in a minor release. The code in a `-doc` has to compile.
+- **Docs.** `-doc` of a function says what it does and returns, whether it can wait for the PDP, and
+  the kinds of errors that a caller can act on. `-doc` of `list_options()` says what each option
+  means, once for `list` and `all`. The fields of a model have their docs in `permitio_models`. For
+  the `stage` `early-access` it says that the API can change, and the function with it, also in a
+  minor release. The code in a `-doc` has to compile.
 
 A service uses `permitio_call` and `permitio_codec`, and no other internal module. A public type or
 specification names no type of an internal module: `tools/api_snapshot.escript` checks this.
