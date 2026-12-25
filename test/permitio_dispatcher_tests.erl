@@ -215,7 +215,15 @@ gives_the_result_with_the_names_of_the_api_test_() ->
                     message => ~"get_user: status 400",
                     status => 400,
                     details => #{~"a" => 1}
-                }}}
+                }}},
+            {"an error whose texts the SDK hides", ~"users.get",
+                {error, #{
+                    kind => api,
+                    message => ~"m",
+                    detail => fun() -> ~"d" end,
+                    additional_info => fun() -> #{~"a" => 1} end
+                }},
+                {fail, #{kind => api, message => ~"m", details => #{~"a" => 1}}}}
         ]
     ].
 
@@ -329,6 +337,33 @@ opens_a_client_with_the_settings_of_a_case_test() ->
             logger := Logger
         } when is_function(Logger, 2),
         Settings
+    ).
+
+gives_a_setting_to_the_sdk_as_it_is_test_() ->
+    [
+        {Name,
+            ?_assertThrow(
+                {called, permitio, start_link, [Options]},
+                permitio_dispatcher:open(#{Name => Value}, fun called/3)
+            )}
+     || {Name, Value, Options} <- [
+            {~"ca_file", ~"/etc/ssl/ca.pem", #{ca_file => ~"/etc/ssl/ca.pem"}},
+            {~"proxy", #{~"url" => ~"http://127.0.0.1:3"}, #{
+                api_proxy => ~"http://127.0.0.1:3", pdp_proxy => ~"http://127.0.0.1:3"
+            }},
+            {~"context", #{~"$data" => #{~"$int" => ~"1"}}, #{context => #{~"$int" => ~"1"}}},
+            {~"context", #{~"a" => null}, #{context => #{~"a" => null}}},
+            {~"timeout_ms", 0, #{timeout => 0}}
+        ]
+    ].
+
+%% The options for a proxy take its address alone.
+erlang_has_no_login_for_a_proxy_test() ->
+    ?assertThrow(
+        {unsupported, ~"proxy_login"},
+        permitio_dispatcher:open(#{
+            ~"proxy" => #{~"url" => ~"http://127.0.0.1:3", ~"user" => ~"a", ~"password" => ~"b"}
+        })
     ).
 
 no_retries_and_a_wait_without_a_policy_test() ->

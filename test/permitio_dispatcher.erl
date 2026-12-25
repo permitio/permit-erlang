@@ -139,6 +139,8 @@ setting(~"ca_file", File) ->
     [{ca_file, File}];
 setting(~"proxy", #{~"url" := Url} = Proxy) when map_size(Proxy) =:= 1 ->
     [{api_proxy, Url}, {pdp_proxy, Url}];
+setting(~"proxy", #{~"url" := _, ~"user" := _}) ->
+    throw({unsupported, ~"proxy_login"});
 setting(~"log", true) ->
     [{logger, fun logger:log/2}];
 setting(~"log", false) ->
@@ -490,6 +492,6 @@ as_data(Map) ->
     end.
 
 failure(#{additional_info := Details} = Error) ->
-    (failure(maps:remove(additional_info, Error)))#{details => Details};
+    (failure(maps:remove(additional_info, Error)))#{details => permitio:reveal(Details)};
 failure(Error) ->
     maps:with([kind, status, code, request_id, message], Error).
