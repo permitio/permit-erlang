@@ -26,6 +26,12 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      - name: Set up Erlang and rebar3
+        uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          otp-version: '29.2'
+          rebar3-version: '3.28.1'
+          version-type: strict
       - name: Set up Node.js
         uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
@@ -33,7 +39,7 @@ jobs:
           package-manager-cache: false
       - name: Install OSV-Scanner
         run: bash .github/scripts/install-osv.sh
-      - name: Check locked Hex dependencies for advisories
+      - name: Check the locked packages and the plugins of rebar3 for advisories
         run: |
           set -euo pipefail
           status=0
