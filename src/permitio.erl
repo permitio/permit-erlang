@@ -1,6 +1,6 @@
 -module(permitio).
 -moduledoc """
-The client for Permit.io, and the types that all modules share.
+The client for Permit.io with its permission checks, and the types that all modules share.
 
 Put one client into a supervisor of your application, and use it by its name from every process:
 
@@ -19,6 +19,12 @@ script or a shell, start the application first, and link the client to your own 
 {ok, Permit} = permitio:start_link(#{api_key => Key}).
 ```
 
+`check/4` asks the PDP whether a user may do something:
+
+```erlang
+{ok, IsAllowed} = permitio:check(my_permit, UserId, ~"read", ~"document:report-7").
+```
+
 Calls run in the process that makes them, so the client is no bottleneck. Each call in progress uses
 one connection, and there is no limit for their number.
 
@@ -29,8 +35,18 @@ No function throws for a problem with a request or a reply. It returns `{error, 
 -export([start_link/1, child_spec/1, stop/1]).
 -export([with_timeout/2, with_scope/2, with_scope/3, wait_for_sync/2]).
 -export([get_scope/1, reveal/1]).
+-export([check/4, check/5, bulk_check/2, filter_objects/4, filter_objects/5]).
+-export([check_in_all_tenants/4, check_in_all_tenants/5, check_url/4, check_url/5]).
+-export([get_user_tenants/2, get_user_tenants/3, get_user_permissions/2, get_user_permissions/3]).
+-export([get_authorized_users/3, get_authorized_users/4]).
+-export([get_local_role_assignments/1, get_local_role_assignments/2]).
+-export([get_all_local_role_assignments/1, get_all_local_role_assignments/2]).
 -export_type([client/0, view/0, options/0, sync_wait/0, scope/0]).
 -export_type([error/0, error_kind/0, error_field/0, hidden/1, json/0]).
+-export_type([text/0, user/0, resource/0, check/0, context_options/0, permissions_options/0]).
+-export_type([tenant_details/0, resource_details/0, object_permissions/0]).
+-export_type([authorized_users/0, authorized_user/0]).
+-export_type([local_role_assignment/0, local_role_assignment_options/0]).
 
 -doc """
 The process of a client on this node, its registered name, or a view of it.
@@ -192,6 +208,162 @@ loaded, calling an old hidden value can fail. Store what `reveal/1` returns.
 -doc "A JSON value in a reply. The names in its objects are binaries.".
 -type json() :: null | boolean() | number() | binary() | [json()] | #{binary() => json()}.
 
+-doc "A text of a user, which a reply can give as a hidden value.".
+-type text() :: binary() | hidden(binary()).
+
+-doc """
+The user of a check: the key, or a map with the key and what the policy can read.
+
+The attributes count for this call only. In the PDP container they win over the stored attributes of
+the same name. `null` in `email`, `first_name` or `last_name` counts as not set, so a part of a user
+that this SDK read works as it is: `maps:with([key, email, attributes], User)`.
+""".
+-type user() ::
+    binary()
+    | #{
+        key := text(),
+        attributes => map() | hidden(map()),
+        email => text() | null,
+        first_name => text() | null,
+        last_name => text() | null
+    }.
+
+-doc """
+The resource of a check: one object, or a whole type.
+
+`~"document:report-7"` is an object, and `~"document"` is a type. A map can say more:
+
+- `type`: the key of the resource type, without a colon.
+- `key`: the key of the object. Without it, the check is about the whole type.
+- `tenant`: the key of the tenant. Default: the option `default_tenant` of the client. Take it from
+  your own data, and not from the request of a user.
+- `attributes`: count for this call only. In the PDP container they win over the stored
+  attributes of the same name.
+- `context`: what the policy can read about the resource. The client adds the tenant as `tenant`,
+  unless the context has that name or the call is `check_in_all_tenants/4`.
+""".
+-type resource() ::
+    binary()
+    | #{
+        type := binary(),
+        key => binary(),
+        tenant => binary(),
+        attributes => map() | hidden(map()),
+        context => map()
+    }.
+
+-doc "One check of `bulk_check/2`. The context is for this check only.".
+-type check() :: #{
+    user := user(),
+    action := binary(),
+    resource := resource(),
+    context => map()
+}.
+
+-doc """
+The option of most checks.
+
+`context` is what the policy can read about this call, such as an IP address. It is merged into the
+option `context` of the client at every depth, and wins.
+""".
+-type context_options() :: #{context => map()}.
+
+-doc """
+What `get_user_permissions/3` lists.
+
+An option that is left out does not narrow the result, so an empty list is refused.
+
+- `tenants`: only in these tenants.
+- `resources`: only on these objects, such as `~"document:report-7"`.
+- `resource_types`: only for these types.
+- `context`: as in `t:context_options/0`.
+""".
+-type permissions_options() :: #{
+    tenants => [binary()],
+    resources => [binary()],
+    resource_types => [binary()],
+    context => map()
+}.
+
+-doc """
+Which role assignments of the PDP container to list, and which page.
+
+`resource` is the key of a resource type, and `resource_instance` an object such as
+`~"document:report-7"`.
+""".
+-type local_role_assignment_options() :: #{
+    user => binary(),
+    role => binary(),
+    tenant => binary(),
+    resource => binary(),
+    resource_instance => binary(),
+    page => pos_integer(),
+    per_page => pos_integer()
+}.
+
+-doc "A tenant in a reply of the PDP.".
+-type tenant_details() :: #{key := binary(), attributes := hidden(map())}.
+
+-doc "An object in a reply of the PDP.".
+-type resource_details() :: #{type := binary(), key := binary(), attributes := hidden(map())}.
+
+-doc """
+What a user may do in one tenant or on one object.
+
+- `permissions`: each with its resource type, such as `~"document:read"`.
+- `roles`: the roles in the tenant or on the object. The cloud PDP can write a role in a tenant as
+  `~"__tenant#viewer"`.
+- `tenant`: the tenant, or the one of the object. `null` if the reply does not name it.
+- `resource`: the object. `null` for a tenant, and for some objects on which only attribute-based
+  rules allow something.
+""".
+-type object_permissions() :: #{
+    permissions := [binary()],
+    roles := [binary()],
+    tenant := tenant_details() | null,
+    resource := resource_details() | null
+}.
+
+-doc """
+The users who may do an action, by their keys, and what allows each of them.
+
+`resource` and `tenant` are what the PDP decided about. The resource is an object such as
+`~"document:report-7"`, or a type such as `~"document:*"`.
+""".
+-type authorized_users() :: #{
+    resource := binary(),
+    tenant := binary(),
+    users := #{binary() => [authorized_user()]}
+}.
+
+-doc """
+One reason why a user may do it.
+
+- `resource`: where the user has the role. It is an object, or a tenant such as `~"__tenant:acme"`.
+- `role`: a role on an object such as `~"document#editor"`, or in a tenant such as `~"editor"`. The
+  cloud PDP writes the second as `~"__tenant#editor"`.
+
+For an attribute-based rule, they are the keys of the resource set and of the user set.
+""".
+-type authorized_user() :: #{
+    user := binary(),
+    tenant := binary(),
+    resource := binary(),
+    role := binary()
+}.
+
+-doc """
+A role assignment that the PDP container holds.
+
+`resource_instance` is an object such as `~"document:report-7"`, or `null` for a role in the tenant.
+""".
+-type local_role_assignment() :: #{
+    user := binary(),
+    role := binary(),
+    tenant := binary(),
+    resource_instance := binary() | null
+}.
+
 -doc """
 Starts a client and links it to the calling process.
 
@@ -321,3 +493,319 @@ it is, so a term without hidden values comes back unchanged.
 -spec reveal(term()) -> term().
 reveal(Value) ->
     permitio_hidden:reveal(Value).
+
+-doc """
+Returns whether a user may do an action on a resource.
+
+```erlang
+case permitio:check(my_permit, UserId, ~"read", ~"document:report-7") of
+    {ok, true} -> serve();
+    {ok, false} -> forbidden();
+    {error, #{message := Message}} -> ?LOG_ERROR(~"no decision: ~ts", [Message]), forbidden()
+end.
+```
+
+`{ok, false}` always means that the PDP denied it. Every failure is an error and never a decision,
+so decide yourself what your application does without an answer. The cloud PDP does not evaluate
+attribute-based rules, and does not say so.
+""".
+-spec check(client(), user(), Action :: binary(), resource()) ->
+    {ok, boolean()} | {error, error()}.
+check(Client, User, Action, Resource) ->
+    check(Client, User, Action, Resource, #{}).
+
+-doc """
+As `check/4`, with a context that the policy can read.
+
+```erlang
+Alice = #{key => ~"alice", attributes => #{department => ~"finance"}},
+Report = #{type => ~"document", key => ~"report-7", tenant => ~"acme"},
+{ok, IsAllowed} = permitio:check(Client, Alice, ~"read", Report, #{context => #{ip => Ip}}).
+```
+""".
+-spec check(client(), user(), Action :: binary(), resource(), context_options()) ->
+    {ok, boolean()} | {error, error()}.
+check(Client, User, Action, Resource, Options) ->
+    ask(Client, ~"check", ~"/allowed", #{
+        body => fun(Settings) ->
+            permitio_decisions:check(
+                Settings, one_check(User, Action, Resource, Options), ~"", one_tenant
+            )
+        end,
+        headers => fun permitio_decisions:tenant_header/1,
+        reply => fun(Json, _) -> permitio_decisions:decision(~"allow", Json, ~"") end
+    }).
+
+-doc """
+Makes several checks with one request, and returns one decision for each, in the same order.
+
+```erlang
+{ok, [MayRead, MayWrite]} = permitio:bulk_check(Client, [
+    #{user => UserId, action => Action, resource => ~"document:report-7"}
+ || Action <- [~"read", ~"write"]
+]).
+```
+
+If one check is wrong, or one decision is missing in the reply, the whole call is an error. An empty
+list gives `{ok, []}` without a request.
+
+The PDP limits the size of a request and the time for it. Split a long list into several calls.
+""".
+-spec bulk_check(client(), [check()]) -> {ok, [boolean()]} | {error, error()}.
+bulk_check(Client, []) ->
+    permitio_call:nothing(Client, ~"bulk_check", fun() -> ok end);
+bulk_check(Client, Checks) ->
+    bulk(Client, Checks, fun(Settings) -> permitio_decisions:checks(Settings, Checks) end).
+
+-doc "As `filter_objects/5`, for objects that are resources themselves.".
+-spec filter_objects(client(), user(), Action :: binary(), [Object]) ->
+    {ok, [Object]} | {error, error()}
+when
+    Object :: resource().
+filter_objects(Client, User, Action, Objects) ->
+    filter_objects(Client, User, Action, Objects, #{}).
+
+-doc """
+Returns the objects that a user may do an action on, in the same order.
+
+The option `resource` is a function that returns the resource of an object. Without it, each object
+is a resource itself.
+
+```erlang
+ResourceOf = fun(#{id := Id}) -> #{type => ~"invoice", key => Id, tenant => ~"acme"} end,
+{ok, Visible} = permitio:filter_objects(Client, UserId, ~"read", Invoices, #{
+    resource => ResourceOf
+}).
+```
+
+It makes one `bulk_check/2`, and its errors have that name. An empty list gives `{ok, []}` without a
+request, and a wrong user, action or option is still an error.
+""".
+-spec filter_objects(client(), user(), Action :: binary(), [Object], Options) ->
+    {ok, [Object]} | {error, error()}
+when
+    Options :: #{resource => fun((Object) -> resource()), context => map()}.
+filter_objects(Client, User, Action, Objects, Options) ->
+    Refuse = fun() ->
+        ok = permitio_decisions:list(Objects, ~"the objects"),
+        permitio_decisions:asker(User, Action, Options)
+    end,
+    case permitio_call:nothing(Client, ~"bulk_check", Refuse) of
+        {ok, []} when Objects =/= [] ->
+            %% The code of the caller runs outside of the call, so that its errors reach the caller.
+            ResourceOf = maps:get(resource, Options, fun(Object) -> Object end),
+            Resources = [ResourceOf(Object) || Object <- Objects],
+            Body = fun(Settings) ->
+                Asker = permitio_decisions:asker(User, Action, Options),
+                permitio_decisions:filter(Settings, Asker, Resources)
+            end,
+            maybe
+                {ok, Decisions} ?= bulk(Client, Objects, Body),
+                {ok, [Object || {Object, true} <- lists:zip(Objects, Decisions)]}
+            end;
+        Result ->
+            Result
+    end.
+
+-doc """
+Returns the tenants in which a user may do an action on a resource.
+
+The PDP decides for each tenant, so the tenant of the resource does not matter. The list can have
+a tenant that the object is not in, because the PDP does not compare it with that of the stored
+object.
+
+Only the PDP container serves this call. `get_user_permissions/2` works with the cloud PDP too.
+""".
+-spec check_in_all_tenants(client(), user(), Action :: binary(), resource()) ->
+    {ok, [tenant_details()]} | {error, error()}.
+check_in_all_tenants(Client, User, Action, Resource) ->
+    check_in_all_tenants(Client, User, Action, Resource, #{}).
+
+-doc "As `check_in_all_tenants/4`, with a context that the policy can read.".
+-spec check_in_all_tenants(client(), user(), Action :: binary(), resource(), context_options()) ->
+    {ok, [tenant_details()]} | {error, error()}.
+check_in_all_tenants(Client, User, Action, Resource, Options) ->
+    ask(Client, ~"check_in_all_tenants", ~"/allowed/all-tenants", #{
+        container_only => true,
+        body => fun(Settings) ->
+            permitio_decisions:check(
+                Settings, one_check(User, Action, Resource, Options), ~"", all_tenants
+            )
+        end,
+        reply => fun(Json, _) -> permitio_decisions:allowed_tenants(Json) end
+    }).
+
+-doc """
+Returns whether a user may send an HTTP request to a URL.
+
+```erlang
+Request = #{method => ~"GET", url => ~"https://app.example.com/documents/report-7"},
+{ok, IsAllowed} = permitio:check_url(Client, UserId, Request, ~"acme").
+```
+
+The URL mapping rules of the environment decide which action and resource that is. The PDP denies a
+URL without a rule. Only the PDP container serves this call.
+""".
+-spec check_url(client(), user(), Request, Tenant :: binary()) ->
+    {ok, boolean()} | {error, error()}
+when
+    Request :: #{method := binary(), url := binary()}.
+check_url(Client, User, Request, Tenant) ->
+    check_url(Client, User, Request, Tenant, #{}).
+
+-doc "As `check_url/4`, with a context that the policy can read.".
+-spec check_url(client(), user(), Request, Tenant :: binary(), context_options()) ->
+    {ok, boolean()} | {error, error()}
+when
+    Request :: #{method := binary(), url := binary()}.
+check_url(Client, User, Request, Tenant, Options) ->
+    ask(Client, ~"check_url", ~"/allowed_url", #{
+        container_only => true,
+        body => fun(Settings) ->
+            permitio_decisions:url_check(Settings, {User, Request, Tenant}, Options)
+        end,
+        headers => fun permitio_decisions:tenant_header/1,
+        reply => fun(Json, _) -> permitio_decisions:decision(~"allow", Json, ~"") end
+    }).
+
+-doc """
+Returns the tenants in which a user has a role.
+
+The PDP leaves out a tenant in which the user is a member without a role, and does not count roles
+on single objects.
+""".
+-spec get_user_tenants(client(), user()) -> {ok, [tenant_details()]} | {error, error()}.
+get_user_tenants(Client, User) ->
+    get_user_tenants(Client, User, #{}).
+
+-doc "As `get_user_tenants/2`, with a context that the policy can read.".
+-spec get_user_tenants(client(), user(), context_options()) ->
+    {ok, [tenant_details()]} | {error, error()}.
+get_user_tenants(Client, User, Options) ->
+    ask(Client, ~"get_user_tenants", ~"/user-tenants", #{
+        body => fun(Settings) -> permitio_decisions:tenants_query(Settings, User, Options) end,
+        reply => fun(Json, _) -> permitio_decisions:user_tenants(Json) end
+    }).
+
+-doc "Returns all permissions and roles of a user. See `get_user_permissions/3`.".
+-spec get_user_permissions(client(), user()) ->
+    {ok, #{Object :: binary() => object_permissions()}} | {error, error()}.
+get_user_permissions(Client, User) ->
+    get_user_permissions(Client, User, #{}).
+
+-doc """
+Returns the permissions and roles of a user, by object: `~"__tenant:acme"` for a tenant, and
+`~"document:report-7"` for an object.
+
+```erlang
+{ok, Permissions} = permitio:get_user_permissions(Client, UserId, #{tenants => [~"acme"]}).
+```
+
+The option `tenants` narrows the result, and is not a permission check. Before you use an entry for
+one tenant, compare the key of its `tenant`.
+
+The PDP container includes what attribute-based rules allow only if the context has
+`enable_abac_user_permissions` set to `true`, and only for the resource types of the query. Name
+`~"__tenant"` there too, to keep what the roles in tenants allow. The cloud PDP never includes what
+attribute-based rules allow.
+
+Your own policy code cannot read the context here. If it makes an attribute from the context, a rule
+on that attribute can decide otherwise than in `check/5`.
+""".
+-spec get_user_permissions(client(), user(), permissions_options()) ->
+    {ok, #{Object :: binary() => object_permissions()}} | {error, error()}.
+get_user_permissions(Client, User, Options) ->
+    ask(Client, ~"get_user_permissions", ~"/user-permissions", #{
+        body => fun(Settings) -> permitio_decisions:permissions_query(Settings, User, Options) end,
+        reply => fun(Json, _) -> permitio_decisions:permissions(Json) end
+    }).
+
+-doc """
+Returns the users who may do an action on a resource. A user without a role that allows it is not in
+the result.
+
+The PDP container includes a user whom only an attribute-based rule allows if the context has
+`enable_abac_authorized_users` set to `true`. The cloud PDP never includes such a user.
+
+Your own policy code cannot read the context here. If it makes an attribute from the context, a rule
+on that attribute can decide otherwise than in `check/5`.
+""".
+-spec get_authorized_users(client(), Action :: binary(), resource()) ->
+    {ok, authorized_users()} | {error, error()}.
+get_authorized_users(Client, Action, Resource) ->
+    get_authorized_users(Client, Action, Resource, #{}).
+
+-doc "As `get_authorized_users/3`, with a context that the policy can read.".
+-spec get_authorized_users(client(), Action :: binary(), resource(), context_options()) ->
+    {ok, authorized_users()} | {error, error()}.
+get_authorized_users(Client, Action, Resource, Options) ->
+    ask(Client, ~"get_authorized_users", ~"/authorized_users", #{
+        body => fun(Settings) ->
+            permitio_decisions:authorized_query(Settings, Action, Resource, Options)
+        end,
+        reply => fun(Json, _) -> permitio_decisions:authorized_users(Json) end
+    }).
+
+-doc "Returns the first page of the role assignments that the PDP container holds.".
+-spec get_local_role_assignments(client()) ->
+    {ok, permitio_pages:page(local_role_assignment())} | {error, error()}.
+get_local_role_assignments(Client) ->
+    get_local_role_assignments(Client, #{}).
+
+-doc """
+Returns one page of the role assignments that the PDP container holds.
+
+They are not a decision: use `check/4` to allow something. Only the PDP container serves this call,
+and it does not say how many role assignments there are.
+""".
+-spec get_local_role_assignments(client(), local_role_assignment_options()) ->
+    {ok, permitio_pages:page(local_role_assignment())} | {error, error()}.
+get_local_role_assignments(Client, Options) ->
+    permitio_call:page(Client, local_role_assignments(Options)).
+
+-doc "Returns all role assignments that the PDP container holds. See `m:permitio_pages`.".
+-spec get_all_local_role_assignments(client()) ->
+    permitio_pages:iterator(local_role_assignment()).
+get_all_local_role_assignments(Client) ->
+    get_all_local_role_assignments(Client, #{}).
+
+-doc """
+Returns the role assignments that `get_local_role_assignments/2` returns, from the page of the
+options on. Only reading them sends requests, see `m:permitio_pages`.
+""".
+-spec get_all_local_role_assignments(client(), local_role_assignment_options()) ->
+    permitio_pages:iterator(local_role_assignment()).
+get_all_local_role_assignments(Client, Options) ->
+    permitio_call:all(Client, local_role_assignments(Options)).
+
+local_role_assignments(Options) ->
+    Names = [user, role, tenant, resource, resource_instance],
+    #{
+        operation => ~"get_local_role_assignments",
+        method => get,
+        path => ~"/local/role_assignments",
+        server => pdp,
+        container_only => true,
+        options => {[{Name, text} || Name <- Names], Options},
+        reply => fun permitio_decisions:local_role_assignment/1
+    }.
+
+one_check(User, Action, Resource, Options) ->
+    #{
+        user => User,
+        action => Action,
+        resource => Resource,
+        context => permitio_decisions:own(Options)
+    }.
+
+bulk(Client, Questions, Body) ->
+    ask(Client, ~"bulk_check", ~"/allowed/bulk", #{
+        body => Body,
+        reply => fun(Json, _) -> permitio_decisions:decisions(Json, length(Questions)) end
+    }).
+
+%% The PDP only reads for these calls, so a POST is safe to send again.
+ask(Client, Operation, Path, More) ->
+    permitio_call:run(Client, More#{
+        operation => Operation, method => post, path => Path, server => pdp, resend => if_failed
+    }).

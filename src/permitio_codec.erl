@@ -4,7 +4,7 @@
 %% fields. They never hold a value, nor a name of the caller's own maps.
 
 -export([to_json/3, free/2, from_json/3, secrets/2]).
--export([text/2, not_blank/2, key/1, key/2, known/3, refuse/2, unexpected/2]).
+-export([text/2, not_blank/2, key/1, key/2, known/3, at/2, at_index/2, refuse/2, unexpected/2]).
 
 %% permitio_json reads some more, because a request or a reply has levels around the free data.
 -define(MAX_LEVELS, 200).
@@ -295,10 +295,14 @@ expected({list, _}) -> ~"a list";
 expected({map, _}) -> ~"a map";
 expected({model, _}) -> ~"a map".
 
+%% The path of a field. An empty path is the whole value.
+-spec at(Path :: iodata(), atom() | binary()) -> iodata().
 at(Path, Key) when is_atom(Key) -> at(Path, atom_to_binary(Key));
 at(~"", Name) -> Name;
 at(Path, Name) -> [Path, $., Name].
 
+%% The path of an item of a list, counted from 0.
+-spec at_index(Path :: iodata(), non_neg_integer()) -> iodata().
 at_index(Path, Index) ->
     [Path, $[, integer_to_binary(Index), $]].
 
