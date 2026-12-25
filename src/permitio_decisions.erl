@@ -5,7 +5,8 @@
 
 -export([check/4, checks/2, asker/3, filter/3, url_check/3]).
 -export([tenants_query/3, permissions_query/3, authorized_query/4, tenant_header/1]).
--export([asked/2, list/2, fields/4, free/3, resource/4, resource_type/2, own/1, context/4]).
+-export([asked/2, list/2, indexed/3, fields/4, free/3, resource/4, resource_type/2]).
+-export([own/1, context/4]).
 -export([decision/3, decisions/2, counted/3, allowed_tenants/1, user_tenants/1, permissions/1]).
 -export([authorized_users/1, local_role_assignment/1]).
 -export_type([asker/0, form/0]).
@@ -34,10 +35,7 @@ check(Settings, Check, Path, Form) ->
 -spec checks(permitio_config:settings(), term()) -> [json_map()].
 checks(Settings, Checks) ->
     ok = list(Checks, ~"the checks"),
-    [
-        check(Settings, Check, permitio_codec:at_index(~"checks", Index), one_tenant)
-     || {Index, Check} <- lists:enumerate(0, Checks)
-    ].
+    indexed(fun(Check, Path) -> check(Settings, Check, Path, one_tenant) end, Checks, ~"checks").
 
 -spec asker(User :: term(), Action :: term(), Options :: term()) -> asker().
 asker(User, Action, Options) ->
@@ -53,14 +51,10 @@ asker(User, Action, Options) ->
 -spec filter(permitio_config:settings(), asker(), Resources :: [term()]) -> [json_map()].
 filter(Settings, {Who, Context}, Resources) ->
     Body = context(Settings, Context, ~"context", Who),
-    [
-        Body#{
-            ~"resource" => resource(
-                Settings, Resource, permitio_codec:at_index(~"objects", Index), one_tenant
-            )
-        }
-     || {Index, Resource} <- lists:enumerate(0, Resources)
-    ].
+    Check = fun(Resource, Path) ->
+        Body#{~"resource" => resource(Settings, Resource, Path, one_tenant)}
+    end,
+    indexed(Check, Resources, ~"objects").
 
 -spec url_check(permitio_config:settings(), Asked, Options :: term()) -> json_map() when
     Asked :: {User :: term(), Request :: term(), Tenant :: term()}.
@@ -119,6 +113,14 @@ asked(Value, Path) ->
 -spec list(term(), Name :: iodata()) -> ok.
 list(Value, _) when length(Value) >= 0 -> ok;
 list(_, Name) -> permitio_codec:refuse(Name, ~"must be a list").
+
+%% Calls the function for each item with the path of the item.
+-spec indexed(fun((Item, Path :: iodata()) -> Result), [Item], Path :: iodata()) -> [Result].
+indexed(Read, Items, Path) ->
+    [
+        Read(Item, permitio_codec:at_index(Path, Index))
+     || {Index, Item} <- lists:enumerate(0, Items)
+    ].
 
 %% A key that is wrong is named before one that is missing, because it can be the same one.
 -spec fields(Needed :: [atom()], Optional :: [atom()], term(), Path :: iodata()) -> ok.
@@ -220,10 +222,7 @@ no_map(Path) ->
 
 %% Leaving the filter out asks for everything, so nothing else may count as that.
 names(Values, Name) when length(Values) > 0 ->
-    [
-        asked(Value, permitio_codec:at_index(Name, Index))
-     || {Index, Value} <- lists:enumerate(0, Values)
-    ];
+    indexed(fun asked/2, Values, Name);
 names(_, Name) ->
     permitio_codec:refuse(
         Name, ~"must be a list with at least one text. Leave it out to ask for all"
@@ -305,12 +304,6 @@ user_tenants(Items) when is_list(Items) ->
     indexed(fun tenant_details/2, Items, ~"");
 user_tenants(_) ->
     permitio_codec:unexpected(~"", ~"is not a list").
-
-indexed(Read, Items, Path) ->
-    [
-        Read(Item, permitio_codec:at_index(Path, Index))
-     || {Index, Item} <- lists:enumerate(0, Items)
-    ].
 
 tenant_details(#{~"key" := Key} = Tenant, Path) when is_binary(Key) ->
     #{key => Key, attributes => attributes(Tenant, Path)};
