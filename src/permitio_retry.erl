@@ -9,6 +9,7 @@
 %% have done the work is sent again too. `if_refused` is for a call that must not run twice.
 -type rule() :: if_failed | if_refused | if_failed_or_conflict | never.
 -type result() :: {ok, permitio_http:response()} | {error, permitio_http:failure()}.
+
 %% `unclear`: an earlier attempt of this call may have done the work.
 -type state() :: #{attempt := pos_integer(), unclear := boolean()}.
 %% The deadline is a time of erlang:monotonic_time(millisecond).

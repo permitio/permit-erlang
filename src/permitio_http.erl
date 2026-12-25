@@ -26,6 +26,7 @@
     body := iodata()
 }.
 -type response() :: #{status := 200..599, headers := #{binary() => binary()}, body := binary()}.
+
 %% `gone`: this kept connection was closed before the call. Take another one.
 %% `not_sent`: the server got nothing of the request.
 %% `sent`: the server may have got the request.

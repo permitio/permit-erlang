@@ -18,6 +18,7 @@
     is_cloud := boolean(),
     is_loopback := boolean()
 }.
+
 %% The policy is `default` if the caller named none.
 -type sync_wait() :: {Ms :: non_neg_integer(), ignore | fail | default}.
 -type settings() :: #{

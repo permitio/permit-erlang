@@ -15,6 +15,7 @@
 -type json_map() :: #{binary() => json()}.
 %% The user, the action and the context that all checks of a filter have.
 -type asker() :: {json_map(), Context :: json_map()}.
+
 %% `one_tenant` needs a tenant, and sends it twice, as the PDP reads it. `all_tenants` needs none.
 -type form() :: one_tenant | all_tenants.
 
