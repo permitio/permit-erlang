@@ -291,7 +291,7 @@ repeat a value that you sent, such as an email:
 | `connection` | No connection, or no complete reply. The server can still have carried out the request. |
 | `timeout` | The call reached its time limit. The same is true here. |
 | `unexpected_response` | A reply that the client can't use, such as a redirect or a decision that is missing |
-| `invalid_argument` | A mistake in the call, such as a blank key or an unknown name in a map. Nothing was sent. |
+| `invalid_argument` | A mistake in the call, such as a blank key or filter, or an unknown name in a map. Nothing was sent. |
 | `invalid_config` | A wrong option of `start_link/1` |
 | `closed` | The client is not running, or was stopped during the call |
 
@@ -446,10 +446,11 @@ What `null` does depends on where it is, and the type of each request says where
 | A field of an update that can be cleared | It clears the stored value. |
 | `email`, `first_name` and `last_name` of the user of a check | It counts as not set. |
 | Any other field, and the key or tenant of a resource in a check | It is an error, and nothing is sent. |
-| A filter of a list. An empty list `[]` counts the same. | It is an error, and nothing is sent. |
+| A filter of a list. An empty list `[]` and a blank text count the same. | It is an error, and nothing is sent. |
 
 The last row protects you from a lookup that found nothing: without it, `#{role => null}` would list
-every user. `undefined` is an error everywhere. If a value may be missing, leave out its name:
+every user. Only the filter `role` of users can be empty: `#{role => ~""}` lists the users who have
+no role. `undefined` is an error everywhere. If a value may be missing, leave out its name:
 
 ```erlang
 IsSet = fun(_Name, Value) -> Value =/= undefined end,
