@@ -203,6 +203,9 @@ A copy into an existing environment with the `conflict_strategy` `~"overwrite"` 
   permissions and rules on them, and relations between these resources with their relationship
   tuples and role derivations. A built-in resource such as `__user` keeps its own, unless the
   `scope` names it.
+- Of the roles that it copies, it deletes each permission on these resources that the source does
+  not have, also if both environments have the action. The same is true for each rule between two
+  condition sets that it copies.
 - Resources and roles that only the target has stay. So do condition sets, unless
   `delete_target_only_condition_sets` is `true`, which works with both strategies.
 
