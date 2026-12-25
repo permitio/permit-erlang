@@ -162,6 +162,15 @@ get(Client, Instance) ->
         path => ~"/v2/facts/{proj_id}/{env_id}/resource_instances/{instance_id}",
         server => facts,
         args => #{instance_id => Instance},
+        %% That path has the list of `list_detailed/2`.
+        check => fun(_) ->
+            permitio_codec:to_json(string, Instance, ~"instance_id") =/= ~"detailed" orelse
+                permitio_codec:refuse(
+                    ~"instance_id",
+                    <<"is detailed, which is no instance. Name it with its resource, ",
+                        "such as document:detailed, or use its ID">>
+                )
+        end,
         reply => {model, resource_instance_read}
     }).
 

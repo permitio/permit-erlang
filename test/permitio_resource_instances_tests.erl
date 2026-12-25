@@ -167,6 +167,37 @@ update_sets_or_clears_the_attributes_test() ->
         )
     end).
 
+%% `GET .../detailed` is another list, for the API and for the PDP.
+get_refuses_detailed_without_its_resource_test_() ->
+    [
+        {Title, fun() ->
+            permitio_fixture:run(Options, [], fun(Client, Stub) ->
+                {error, Error} = permitio_resource_instances:get(Client, Instance),
+                ?assertMatch(#{kind := invalid_argument}, Error),
+                ?assertEqual(
+                    <<"get_resource_instance: instance_id is detailed, which is no instance. ",
+                        "Name it with its resource, such as document:detailed, or use its ID">>,
+                    map_get(message, Error)
+                ),
+                ?assertEqual([], permitio_fixture:sent(Stub))
+            end)
+        end}
+     || {Title, Options, Instance} <- [
+            {"the API", #{}, ~"detailed"},
+            {"the PDP", #{facts_via_pdp => true, scope => unset}, ~"detailed"},
+            {"a hidden value", #{}, fun() -> ~"detailed" end}
+        ]
+    ].
+
+get_takes_detailed_with_its_resource_test() ->
+    permitio_fixture:run([{reply, 200, instance(~"detailed")}], fun(Client, Stub) ->
+        {ok, _} = permitio_resource_instances:get(Client, ~"document:detailed"),
+        ?assertEqual(
+            [{~"GET", ~"/v2/facts/p/e/resource_instances/document%3Adetailed", none}],
+            permitio_fixture:sent(Stub)
+        )
+    end).
+
 delete_test() ->
     permitio_fixture:run([{reply, 204, [], ~""}], fun(Client, Stub) ->
         ?assertEqual(ok, permitio_resource_instances:delete(Client, ~"document:a b")),
