@@ -96,27 +96,33 @@ get_hides_what_the_application_sent_test() ->
         )
     end).
 
+%% The API filters by time only if a request has both ends.
 a_range_can_have_one_end_or_one_moment_test() ->
     Reply = audit_logs([]),
-    permitio_fixture:run([Reply, Reply, Reply], fun(Client, Stub) ->
+    permitio_fixture:run(lists:duplicate(5, Reply), fun(Client, Stub) ->
         Time = ~"2026-01-01T00:00:00Z",
         {ok, _} = permitio_audit_logs:list(Client, #{timestamp_from => Time}),
         {ok, _} = permitio_audit_logs:list(Client, #{timestamp_to => Time}),
         {ok, _} = permitio_audit_logs:list(Client, #{
             timestamp_from => Time, timestamp_to => 1767225600
         }),
-        Path = ~"/v2/pdps/p/e/audit_logs?",
+        {ok, _} = permitio_audit_logs:list(Client, #{timestamp_to => 0}),
+        {ok, []} = permitio_pages:to_list(
+            permitio_audit_logs:all(Client, #{timestamp_from => Time})
+        ),
         ?assertEqual(
             [
-                {~"GET", <<Path/binary, "timestamp_from=1767225600&page=1">>, none},
-                {~"GET", <<Path/binary, "timestamp_to=1767225600&page=1">>, none},
-                {
-                    ~"GET",
-                    <<Path/binary, "timestamp_from=1767225600&timestamp_to=1767225600&page=1">>,
-                    none
-                }
+                ~"timestamp_from=1767225600&timestamp_to=253402300799&page=1",
+                ~"timestamp_from=1&timestamp_to=1767225600&page=1",
+                ~"timestamp_from=1767225600&timestamp_to=1767225600&page=1",
+                ~"timestamp_from=1&timestamp_to=1&page=1",
+                ~"timestamp_from=1767225600&timestamp_to=253402300799&page=1&per_page=100"
             ],
-            permitio_fixture:sent(Stub)
+            [
+                Query
+             || {~"GET", <<"/v2/pdps/p/e/audit_logs?", Query/binary>>, none} <-
+                    permitio_fixture:sent(Stub)
+            ]
         )
     end).
 
@@ -167,6 +173,10 @@ refuses_test_() ->
             {
                 list(#{timestamp_from => null, timestamp_to => Start}),
                 "list_audit_logs: timestamp_from is not set. Leave it out"
+            },
+            {
+                list(#{timestamp_to => null}),
+                "list_audit_logs: timestamp_to is not set. Leave it out"
             },
             {list(~"alice"), "list_audit_logs: the options must be a map"},
             {

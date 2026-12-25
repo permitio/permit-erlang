@@ -73,6 +73,9 @@ The options of `list/2` and `all/2`. All can be left out.
     {users, any_texts}
 ]).
 
+%% The end of the year 9999.
+-define(LAST_SECOND, 253402300799).
+
 -doc """
 Returns the first page of the audit logs of checks, with the newest first, as `list/2` does.
 """.
@@ -124,10 +127,20 @@ list_request(Options) ->
         operation => ~"list_audit_logs",
         method => get,
         path => ~"/v2/pdps/{proj_id}/{env_id}/audit_logs",
-        options => {?FILTERS, Options},
+        options => {?FILTERS, both_times(Options)},
         check => fun(_) -> in_order(Options) end,
         reply => {model, audit_log_read}
     }.
+
+%% The API filters by time only if it gets both ends, and neither is 0.
+both_times(#{timestamp_from := _, timestamp_to := _} = Options) ->
+    Options;
+both_times(#{timestamp_from := _} = Options) ->
+    Options#{timestamp_to => ?LAST_SECOND};
+both_times(#{timestamp_to := _} = Options) ->
+    Options#{timestamp_from => 1};
+both_times(Options) ->
+    Options.
 
 %% The table refuses what is no time. `null` has a better message there.
 in_order(#{timestamp_from := From, timestamp_to := To}) when
