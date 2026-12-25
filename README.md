@@ -357,8 +357,11 @@ it is, and `sync` never removes a role.
 
 A misspelled field is an error with its name, before anything is sent. A reply is a map with atoms
 as names, and has all fields of its type: one without a value is `null`. The type
-`t:permitio_models:user_read/0` lists those of a user. A time is a text such as
-`~"2026-01-02T03:04:05Z"`, and the module `calendar` reads it:
+`t:permitio_models:user_read/0` lists those of a user. Only three types that are also a part of
+requests leave out a field without a value: `t:permitio_models:mapping_rule/0`,
+`t:permitio_models:jwks_config/0` and `t:permitio_models:role_derivation_settings/0`.
+
+A time is a text such as `~"2026-01-02T03:04:05Z"`, and the module `calendar` reads it:
 
 ```erlang
 {ok, #{created_at := Time}} = permitio_users:get(my_permit, UserId),

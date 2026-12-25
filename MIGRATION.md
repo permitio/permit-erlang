@@ -165,11 +165,15 @@ openapi_users_api:get_user(ctx:background(), Project, Environment, UserId, Optio
 `max_retries => 0` turns the repeats off. [The page about the HTTP
 client](docs/http-client.md#sending-a-request-again) has the complete rules.
 
-### ERL-1-05: The names in a reply are atoms, and every field is there
+### ERL-1-05: The names in a reply are atoms, and a field without a value is `null`
 
 In 1.0 a reply is a map with atoms as names, and it has all fields of its type. A field without a
 value is `null`. So `maps:get(<<"description">>, Role, none)` always returns `none`, and
 `is_map_key(description, Role)` is always true. Compare the value with `null`.
+
+Three parts of a reply leave out a field without a value: a mapping rule of a proxy config, the
+`jwks` of an environment, and the `settings` of a role derivation. Read their optional fields with
+a default, as in `maps:get(priority, Rule, null)`.
 
 Before:
 

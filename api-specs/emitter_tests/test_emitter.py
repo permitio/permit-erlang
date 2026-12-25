@@ -346,6 +346,24 @@ class DocTest(unittest.TestCase):
         files = emit(model("A", "reply", field("x"), stage="early-access"))
         self.assertIn("Early access: it can change, also in a minor release.", doc(files, "a"))
 
+    def test_a_model_for_both_directions_says_that_a_reply_can_have_fewer_fields(self) -> None:
+        note = "In a reply too, a field with `=>` is not in the map if it has no value."
+        cases: dict[str, tuple[str, dict[str, Any], bool]] = {
+            "optional": ("both", {}, True),
+            "always there": ("both", {"required": True}, False),
+            "only sent": ("request", {}, False),
+            "only read": ("reply", {}, False),
+        }
+        for title, (direction, more, is_said) in cases.items():
+            with self.subTest(title):
+                files = emit(model("A", direction, field("x", **more), doc="A rule."))
+                self.assertEqual(note in doc(files, "a"), is_said)
+        both = emit(model("A", "both", field("x"), stage="early-access", doc="A rule."))
+        self.assertEqual(
+            doc(both, "a"),
+            f"A rule.\n\n{note}\n\nEarly access: it can change, also in a minor release.\n\n- `x`",
+        )
+
     def test_an_enum_lists_its_values(self) -> None:
         files = emit(enum("A", "x", "y", doc="A kind."))
         self.assertEqual(
@@ -381,7 +399,7 @@ class DocTest(unittest.TestCase):
         name = "no_direct_roles_on_object"
         files = emit(model("RoleDerivationSettings", "both", field(name, default=False)))
         self.assertEqual(
-            doc(files, "role_derivation_settings"),
+            doc(files, "role_derivation_settings").splitlines()[-1],
             f"- `{name}`: The SDK sends `false` if it is left out.",
         )
 

@@ -6,8 +6,11 @@
 The maps that the services take and return.
 
 In a request, a field that is not in the map is not sent. In a reply, a field that the API left out
-is `null` or its default. A field of the type `t:permitio:hidden/1` holds a credential or personal
-data: call it to read it, or open the whole reply with `permitio:reveal/1`.
+is `null` or its default. A type that both have, such as `t:permitio_models:mapping_rule/0`, can
+mark a field with `=>`: without a value, this one is not in the map of a reply either.
+
+A field of the type `t:permitio:hidden/1` holds a credential or personal data: call it to read it,
+or open the whole reply with `permitio:reveal/1`.
 """.
 
 -export_type([
@@ -1434,6 +1437,8 @@ A part of `t:permitio_models:environment_create/0`, `t:permitio_models:environme
 its null fields back. To copy it to another environment, build a new config and clear those
 fields. Otherwise the other environment can keep its own values.
 
+In a reply too, a field with `=>` is not in the map if it has no value.
+
 - `audience`: The audience an Elements user JWT's 'aud' claim must contain; with a list, a token
   naming at least one of them is accepted. When set, a token minted for any other audience is
   rejected. Setting it alone does not check the issuer: on Entra ID set `issuer` too, or a token
@@ -1488,6 +1493,8 @@ fields. Otherwise the other environment can keep its own values.
 
 -doc """
 A part of `t:permitio_models:proxy_config_create/0` or `t:permitio_models:proxy_config_read/0`.
+
+In a reply too, a field with `=>` is not in the map if it has no value.
 
 - `action`: The action to match against the request action.
 - `headers`: The headers to match against the request headers. The API uses `{}` if it is left
@@ -3184,6 +3191,8 @@ Returned by `permitio_roles:bulk_replace/2`.
 -doc """
 Sent by `permitio_resource_roles:update_role_derivation_conditions/4`. Returned by
 `permitio_resource_roles:update_role_derivation_conditions/4`.
+
+In a reply too, a field with `=>` is not in the map if it has no value.
 
 - `no_direct_roles_on_object`: If true, the derived role or the specific rule will not apply if
   the resource has any direct role. The SDK sends `false` if it is left out.

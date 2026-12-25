@@ -21,9 +21,13 @@ _MODULE_DOC = """\
 The maps that the services take and return.
 
 In a request, a field that is not in the map is not sent. In a reply, a field that the API left out
-is `null` or its default. A field of the type `t:permitio:hidden/1` holds a credential or personal
-data: call it to read it, or open the whole reply with `permitio:reveal/1`.\
+is `null` or its default. A type that both have, such as `t:permitio_models:mapping_rule/0`, can
+mark a field with `=>`: without a value, this one is not in the map of a reply either.
+
+A field of the type `t:permitio:hidden/1` holds a credential or personal data: call it to read it,
+or open the whole reply with `permitio:reveal/1`.\
 """
+_MISSING_IN_A_REPLY = "In a reply too, a field with `=>` is not in the map if it has no value."
 # The type in Erlang, and the one in the tables.
 _SCALARS = {
     "string": ("binary()", "string"),
@@ -178,6 +182,8 @@ def _enum(model: dict[str, Any], texts: _Texts) -> str:
 
 def _object(model: dict[str, Any], texts: _Texts) -> str:
     lines = _wrapped(texts.markdown(model["doc"]))
+    if model["direction"] == "both" and not all(field["required"] for field in model["fields"]):
+        lines += ["", _MISSING_IN_A_REPLY]
     if model["stage"] == "early-access":
         lines += ["", "Early access: it can change, also in a minor release."]
     lines.append("")
