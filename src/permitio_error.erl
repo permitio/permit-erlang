@@ -290,10 +290,11 @@ is_gone(_) ->
     false.
 
 %% A body that is no JSON object, such as an HTML page of a proxy, says nothing. So does a known
-%% field of another type. A byte that is no UTF-8 is replaced, so that it does not lose the rest.
+%% field of another type. A byte that is no UTF-8 and an escaped half of a surrogate pair are
+%% replaced, so that they do not lose the rest.
 -spec body(binary()) -> body().
 body(Text) ->
-    case permitio_json:decode(permitio_redact:valid(Text)) of
+    case permitio_json:decode(whole_pairs(permitio_redact:valid(Text), <<>>)) of
         {ok, #{} = Json} ->
             {Detail, Failed} = inner(maps:get(~"detail", Json, null)),
             Info = maps:get(~"additional_info", Json, null),
@@ -308,6 +309,36 @@ body(Text) ->
         _ ->
             ?NOTHING
     end.
+
+whole_pairs(<<"\\u", Code:4/binary, Rest/binary>>, Done) ->
+    case {half(Code), Rest} of
+        {none, _} ->
+            whole_pairs(Rest, <<Done/binary, "\\u", Code/binary>>);
+        {first, <<"\\u", Next:4/binary, After/binary>>} ->
+            case half(Next) of
+                second ->
+                    whole_pairs(After, <<Done/binary, "\\u", Code/binary, "\\u", Next/binary>>);
+                _ ->
+                    whole_pairs(Rest, <<Done/binary, "\\ufffd">>)
+            end;
+        _ ->
+            whole_pairs(Rest, <<Done/binary, "\\ufffd">>)
+    end;
+whole_pairs(<<$\\, Escaped, Rest/binary>>, Done) ->
+    whole_pairs(Rest, <<Done/binary, $\\, Escaped>>);
+whole_pairs(<<Byte, Rest/binary>>, Done) ->
+    whole_pairs(Rest, <<Done/binary, Byte>>);
+whole_pairs(<<>>, Done) ->
+    Done.
+
+half(<<D, Digit, _, _>>) when D =:= $d; D =:= $D ->
+    case {lists:member(Digit, "89abAB"), lists:member(Digit, "cdefCDEF")} of
+        {true, _} -> first;
+        {_, true} -> second;
+        _ -> none
+    end;
+half(_) ->
+    none.
 
 %% The API lists what is wrong with a set of conditions in the additional info.
 reports(#{} = Info, Failed) ->

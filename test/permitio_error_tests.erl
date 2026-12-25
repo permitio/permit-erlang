@@ -96,6 +96,25 @@ a_byte_that_is_no_text_spoils_only_itself_test() ->
         reply(api(), 409, Body)
     ).
 
+half_of_a_surrogate_pair_spoils_only_itself_test_() ->
+    [
+        {Title, fun() ->
+            Body = <<
+                ~B({"error_code": "CONFLICT", "message": ")/binary, Escaped/binary, ~B("})/binary
+            >>,
+            ?assertMatch(#{code := ~"CONFLICT", detail := Text}, reply(api(), 409, Body))
+        end}
+     || {Title, Escaped, Text} <- [
+            {"first half", ~B(a\ud800b), ~"a\x{FFFD}b"},
+            {"second half", ~B(a\uDC00b), ~"a\x{FFFD}b"},
+            {"halves in the wrong order", ~B(\ude00\ud83d), ~"\x{FFFD}\x{FFFD}"},
+            {"half before a pair", ~B(\ud800\ud83d\ude00), ~"\x{FFFD}\x{1F600}"},
+            {"half before another escape", ~B(\ud800\u0041), ~"\x{FFFD}A"},
+            {"pair", ~B(\uD83D\uDE00), ~"\x{1F600}"},
+            {"escaped backslash", ~B(a\\ud800b), ~B(a\ud800b)}
+        ]
+    ].
+
 lists_the_fields_that_failed_validation_test() ->
     Body =
         ~"""
