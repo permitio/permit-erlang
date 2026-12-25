@@ -820,7 +820,6 @@ accepts_a_certificate_for_the_host_test_() ->
      || {Title, Names, Host, ServerName} <- [
             {"name", ["localhost"], "localhost", "localhost"},
             {"one of several names", ["example.com", "localhost"], "localhost", "localhost"},
-            {"name with a final dot", ["localhost"], "localhost.", "localhost"},
             {"address", [{127, 0, 0, 1}], {127, 0, 0, 1}, none}
         ]
     ].
@@ -834,7 +833,6 @@ refuses_a_certificate_for_another_host_test_() ->
         end}
      || {Title, Names, Host} <- [
             {"another name", ["elsewhere.example.com"], "localhost"},
-            {"another name for one with a final dot", ["elsewhere.example.com"], "localhost."},
             {"an address for a name", [{127, 0, 0, 1}], "localhost"},
             {"a name for an address", ["localhost"], {127, 0, 0, 1}},
             {"another address", [{127, 0, 0, 2}], {127, 0, 0, 1}}
@@ -910,10 +908,30 @@ a_proxy_sees_only_the_name_of_the_server_test() ->
         end)
     end).
 
-checks_the_certificate_of_the_server_behind_a_proxy_test() ->
-    run({tls, ["elsewhere.example.com", {127, 0, 0, 1}]}, [], fun(Context) ->
-        through_a_proxy(Context, [tunnel], fun(_, Connection) ->
-            refused_by_tls(Context, Connection)
+checks_the_certificate_of_the_server_behind_a_proxy_test_() ->
+    Names = ["elsewhere.example.com", {127, 0, 0, 1}],
+    [
+        {Host, fun() ->
+            run({tls, Names}, [], fun(#{endpoint := Endpoint} = Context) ->
+                Other = Context#{endpoint := Endpoint#{host := Host}},
+                through_a_proxy(Other, [tunnel], fun(_, Connection) ->
+                    refused_by_tls(Context, Connection)
+                end)
+            end)
+        end}
+     || Host <- ["localhost", "localhost."]
+    ].
+
+%% Through a proxy, because not every system finds an address for this name with the dot.
+accepts_a_host_with_a_final_dot_test() ->
+    run(tls, [{reply, 200, #{}}], fun(#{stub := Stub, endpoint := Endpoint} = Context) ->
+        Dotted = Context#{endpoint := Endpoint#{host := "localhost."}},
+        through_a_proxy(Dotted, [tunnel], fun(Proxy, Connection) ->
+            ?assertMatch({keep, {ok, _}}, ask(Connection)),
+            ?assertMatch([#{server_name := "localhost"}], permitio_stub:requests(Stub)),
+            ?assertMatch(
+                [#{target := <<"localhost.:", _/binary>>}], permitio_stub:requests(Proxy)
+            )
         end)
     end).
 

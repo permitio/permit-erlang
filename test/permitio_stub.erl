@@ -325,7 +325,7 @@ act(cut, Connection, Received) ->
     _ = act({raw, Start}, Connection, Received),
     closed;
 act(tunnel, {Stub, {gen_tcp, Client}, #{method := ~"CONNECT", target := Target}}, ~"") ->
-    [~"localhost", Port] = binary:split(Target, ~":"),
+    [<<"localhost", _/binary>>, Port] = binary:split(Target, ~":"),
     {ok, Server} = gen_tcp:connect({127, 0, 0, 1}, binary_to_integer(Port), [
         binary, {active, true}, {nodelay, true}
     ]),
