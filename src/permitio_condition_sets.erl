@@ -109,6 +109,9 @@ get(Client, ConditionSet) ->
 -doc """
 Creates a condition set. Returns the set as the API stored it.
 
+A resource set needs the `type` `~"resourceset"` and a `resource_id`. A user set has no resource, so
+a `resource_id` with the type `~"userset"`, or without a type, is refused.
+
 To put the set under a parent, give the ID of the parent and not its key, which the API answers with
 an error.
 
@@ -132,8 +135,20 @@ create(Client, ConditionSet) ->
         method => post,
         path => ~"/v2/schema/{proj_id}/{env_id}/condition_sets",
         body => {{model, condition_set_create}, ~"condition_set", ConditionSet},
+        check => fun fits_the_type/1,
         reply => {model, condition_set_read}
     }).
+
+%% Without a type, the API makes a user set, which has no resource.
+fits_the_type(#{~"resource_id" := _} = Json) ->
+    maps:get(~"type", Json, ~"userset") =/= ~"userset" orelse
+        permitio_codec:refuse(
+            ~"condition_set.resource_id",
+            <<"is for a resource set, and this is a user set. ",
+                "Set the type to resourceset, or leave the resource_id out">>
+        );
+fits_the_type(_) ->
+    true.
 
 -doc """
 Changes a condition set, and returns the set after the change.

@@ -106,6 +106,26 @@ create_keeps_large_numbers_in_the_conditions_test() ->
         )
     end).
 
+create_sends_the_resource_of_a_resource_set_test() ->
+    permitio_fixture:run([{reply, 200, (set(~"drafts"))#{type => ~"resourceset"}}], fun(
+        Client, Stub
+    ) ->
+        {ok, _} = permitio_condition_sets:create(Client, #{
+            key => ~"drafts", name => ~"Drafts", type => ~"resourceset", resource_id => ~"document"
+        }),
+        ?assertEqual(
+            [
+                {~"POST", ~"/v2/schema/p/e/condition_sets", #{
+                    ~"key" => ~"drafts",
+                    ~"name" => ~"Drafts",
+                    ~"type" => ~"resourceset",
+                    ~"resource_id" => ~"document"
+                }}
+            ],
+            permitio_fixture:sent(Stub)
+        )
+    end).
+
 update_clears_the_parent_test() ->
     permitio_fixture:run([{reply, 200, set(~"a|b")}], fun(Client, Stub) ->
         {ok, Set} = permitio_condition_sets:update(Client, ~"a|b", #{
@@ -190,6 +210,17 @@ refuses_test_() ->
             },
             {
                 create(#{type => userset}), "create_condition_set: condition_set.type " ++ Text
+            },
+            %% Without a type, the API makes a user set.
+            {
+                create(#{resource_id => ~"document"}),
+                "create_condition_set: condition_set.resource_id is for a resource set, and this "
+                "is a user set. Set the type to resourceset, or leave the resource_id out"
+            },
+            {
+                create(#{type => ~"userset", resource_id => ~"document"}),
+                "create_condition_set: condition_set.resource_id is for a resource set, and this "
+                "is a user set. Set the type to resourceset, or leave the resource_id out"
             },
             {
                 create(#{conditions => #{~"user.age" => {18, 21}}}),
