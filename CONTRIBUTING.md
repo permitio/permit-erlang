@@ -64,7 +64,7 @@ that is not cleaned, and use synthetic users in tests.
 - Leave an empty line between a `-type` and a comment below it. EDoc, which ExDoc runs first, takes
   such a comment as the text of that type and cannot read a backtick in it.
 - `rebar.config` also applies when the package is compiled in the project of a user. An option for
-  our builds only belongs into the profile `test` or `strict`.
+  our builds only belongs into the profile `test`, `ci` or `strict`.
 
 `CI` runs the tests on OTP 27.3.4 and on the newest patch of OTP 27, 28 and 29. The tests have to
 cover 95% of the code that is not generated. `FEWEST_TESTS` in [ci.yml](.github/workflows/ci.yml) is
@@ -97,8 +97,9 @@ versions, so update them by hand, and take none that is less than a week old:
 ## Workflows
 
 The rule for `main` requires the check `CI` alone, which waits for every other job of its workflow.
-The first failure of a long job stops the others. Each week, `security.yml` scans the dependencies
-and the history, and `spec-drift.yml` compares the published API specs with the pinned ones.
+The first test that fails ends its job, and the first failure of a long job stops the others. Each
+week, `security.yml` scans the dependencies and the history, and `spec-drift.yml` compares the
+published API specs with the pinned ones.
 
 The workflows post to Slack with the shared action `slack-notify` of
 [permitio/actions](https://github.com/permitio/actions). The `config` of the step says what the

@@ -2,11 +2,12 @@
 set -euo pipefail
 
 # Runs all tests. EUnit also succeeds if it finds none, so it needs at least $FEWEST_TESTS here, and
-# none may be skipped or cancelled. With $COVERAGE, the tests cover this many percent of the code.
+# none may be skipped or cancelled. The profile `ci` ends the run at the first failure. With
+# $COVERAGE, the tests cover this many percent of the code.
 log=$RUNNER_TEMP/eunit.log
-commands=(eunit)
+commands=(as ci eunit)
 if [[ -n $COVERAGE ]]; then
-  commands=('do' eunit '--cover,' cover --verbose "--min_coverage=$COVERAGE")
+  commands=(as ci 'do' eunit '--cover,' cover --verbose "--min_coverage=$COVERAGE")
 fi
 # The terminal colors would hide the summary.
 rebar3 "${commands[@]}" | sed -E $'s/\033\\[[0-9;]*m//g' | tee "$log"

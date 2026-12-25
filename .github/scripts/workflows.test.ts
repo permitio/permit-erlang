@@ -295,14 +295,14 @@ exit "$STATUS"
       },
     });
   assert.equal(run('12 tests, 0 failures').status, 0);
-  assert.equal(readFileSync(join(folder, 'command'), 'utf8'), 'eunit\n');
+  assert.equal(readFileSync(join(folder, 'command'), 'utf8'), 'as ci eunit\n');
   assert.equal(
     run(String.raw`\033[0;32m13 tests, 0 failures\n\033[0m`, { coverage: '95' }).status,
     0,
   );
   assert.equal(
     readFileSync(join(folder, 'command'), 'utf8'),
-    'do eunit --cover, cover --verbose --min_coverage=95\n',
+    'as ci do eunit --cover, cover --verbose --min_coverage=95\n',
   );
   const few = run('11 tests, 0 failures');
   assert.equal(few.status, 1);
