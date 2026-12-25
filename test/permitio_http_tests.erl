@@ -978,17 +978,20 @@ connects_to_an_ipv6_address_test() ->
         ?assertMatch({keep, {ok, _}}, ask(connect(Context)))
     end).
 
-%% Not every system has a second address for this name.
-tries_the_second_address_of_a_name_test_() ->
-    case inet:getaddr("localhost", inet6) of
-        {ok, _} ->
-            fun() ->
-                run(inet6, [{reply, 200, #{}}], fun(Context) ->
-                    ?assertMatch({keep, {ok, _}}, ask(connect(Context, #{host => "localhost"})))
-                end)
-            end;
-        {error, _} ->
-            []
+%% Not every system has a second address for `localhost`, so the test makes a name with two.
+tries_the_second_address_of_a_name_test() ->
+    Name = "two-addresses.test",
+    Addresses = [{127, 0, 0, 1}, {0, 0, 0, 0, 0, 0, 0, 1}],
+    Lookup = inet_db:res_option(lookup),
+    [ok = inet_db:add_host(Address, [Name]) || Address <- Addresses],
+    ok = inet_db:set_lookup([file]),
+    try
+        run(inet6, [{reply, 200, #{}}], fun(Context) ->
+            ?assertMatch({keep, {ok, _}}, ask(connect(Context, #{host => Name})))
+        end)
+    after
+        ok = inet_db:set_lookup(Lookup),
+        [ok = inet_db:del_host(Address) || Address <- Addresses]
     end.
 
 a_server_that_does_not_listen_gets_nothing_test_() ->
