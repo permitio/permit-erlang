@@ -538,7 +538,8 @@ Viewer = #{role => ~"viewer", tenant => ~"default"},
   the container by default ends the call with status 502, even if Permit made the change.
 - **If the change takes longer:** with `fail` the call returns an error with status 424, although
   Permit has made the change. With `ignore` it returns as usual. With a number alone, the settings
-  of the container decide. By default that is `ignore`.
+  of the container decide. By default that is `ignore`. A view with a number alone keeps the `fail`
+  or `ignore` of the client.
 - **Other PDPs:** the writes above reach the container, and others with the same PDP configuration.
   Except for the removal of a role, Permit does not send them to PDPs of the environment with
   another configuration, which can use the old data until they read all their data again. If you

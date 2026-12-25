@@ -130,7 +130,10 @@ break, which is refused: cut it with `string:trim/1`.
 How many milliseconds the PDP waits until it has a change, and what it does when they are over.
 
 With `fail` the call then returns an error, although the change was made. With `ignore` it succeeds.
-Without either, the PDP decides.
+A number alone in the option `wait_for_sync` lets the PDP decide. A number alone in
+`wait_for_sync/2` keeps what the option says.
+
+With 0 the PDP does not wait. Use `{0, ignore}` to skip the wait of a client that has `fail`.
 
 Keep the wait well below 60 seconds. After that time, the PDP by default ends the call with status
 502, even if the change was made.
