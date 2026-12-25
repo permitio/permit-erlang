@@ -298,6 +298,16 @@ cleans_a_hostile_value_in_a_short_time_test_() ->
         ]
     ].
 
+looks_for_many_secrets_in_a_short_time_test_() ->
+    {timeout, 10, fun() ->
+        Secrets = [<<"secret-", (integer_to_binary(N))/binary>> || N <- lists:seq(1, 5000)],
+        Value = [~"secret-1", ~"secret-5000" | lists:duplicate(15_000, ~"a")],
+        ?assertEqual(
+            [?MARK, ?MARK | lists:duplicate(15_000, ~"a")],
+            permitio_redact:json(Value, hidden(Secrets))
+        )
+    end}.
+
 replaces_many_bad_bytes_in_a_short_time_test_() ->
     {timeout, 10,
         ?_assertEqual(

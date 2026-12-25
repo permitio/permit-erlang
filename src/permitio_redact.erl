@@ -3,7 +3,7 @@
 %% Cleans texts that come from a reply or from the system before a caller sees them. It finds a
 %% secret as it is, as in JSON and as in a URL, and no copy that was changed in another way.
 
--export([text/2, json/2, key/1, valid/1]).
+-export([cleaner/1, text/2, json/2, key/1, valid/1]).
 -export_type([secret/0, secrets/0]).
 
 %% Of `Bearer x`, the `x` alone is replaced too, but not if the text is `whole`.
@@ -37,7 +37,14 @@ key(Key) ->
 %% Valid UTF-8 on one line, without the secrets, and at most 1024 characters long.
 -spec text(binary(), secrets()) -> binary().
 text(Text, Secrets) ->
-    clean(Text, forms(Secrets)).
+    (cleaner(Secrets))(Text).
+
+%% The same for several texts. A call can have thousands of secrets, and to prepare them takes far
+%% longer than to clean a text.
+-spec cleaner(secrets()) -> fun((binary()) -> binary()).
+cleaner(Secrets) ->
+    Forms = forms(Secrets),
+    fun(Text) -> clean(Text, Forms) end.
 
 %% The lines are joined first, which can make a secret whole that the server wrapped at a space. The
 %% text is cut last, so that no part of a secret is left.
@@ -72,15 +79,20 @@ valid(<<>>, Valid) -> Valid.
 one_line(Text) ->
     re:replace(Text, ?CONTROL, ~" ", [unicode, global, {return, binary}]).
 
+%% Prepared for the search, which takes longer than the search in a short text.
 forms(Secrets) ->
-    lists:usort([
+    Forms = [
         Form
      || Secret <- Secrets,
         Opened <- texts(Secret()),
         Shown <- [string:trim(one_line(Opened))],
         Shown =/= ~"",
         Form <- [Shown, in_json(Opened), uri_string:quote(Opened)]
-    ]).
+    ],
+    case lists:usort(Forms) of
+        [] -> none;
+        Different -> binary:compile_pattern(Different)
+    end.
 
 %% The server can repeat only the `x` of `Bearer x`.
 texts({whole, Text}) -> [Text];
@@ -101,7 +113,7 @@ in_json(Text) ->
 redact(Text, Forms) ->
     Known =
         case Forms of
-            [] -> Text;
+            none -> Text;
             _ -> binary:replace(Text, Forms, ?MARK, [global])
         end,
     NoKey = re:replace(Known, ?PERMIT_KEY, ?MARK, [global, {return, binary}]),
@@ -121,7 +133,7 @@ copy(Value, _, _, Left) when is_boolean(Value); Value =:= null ->
 copy(Value, Forms, _, Left) when is_number(Value) ->
     [Digits | _] = Texts = digits(Value),
     Copy =
-        case Forms =/= [] andalso binary:match(iolist_to_binary(Texts), Forms) =/= nomatch of
+        case Forms =/= none andalso binary:match(iolist_to_binary(Texts), Forms) =/= nomatch of
             true -> ?MARK;
             false -> Value
         end,

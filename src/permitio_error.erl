@@ -57,11 +57,12 @@ from_reply(Context, #{status := Status} = Response) when Status < 400 ->
 from_reply(Context, #{status := Status, headers := Headers, body := Text}) ->
     #{operation := Operation, secrets := Secrets} = Context,
     #{id := Id, code := Code, fields := Failed, additional_info := Info} = Body = body(Text),
-    Fields = [clean_field(Field, Secrets) || Field <- lists:sublist(Failed, ?MAX_FIELDS)],
+    Clean = permitio_redact:cleaner(Secrets),
+    Fields = [clean_field(Field, Clean) || Field <- lists:sublist(Failed, ?MAX_FIELDS)],
     Said = given(#{
-        code => clean(Code, Secrets),
-        detail => detail(Body, Fields, Secrets),
-        request_id => request_id(Id, Headers, Secrets),
+        code => cleaned(Code, Clean),
+        detail => detail(Body, Fields, Clean),
+        request_id => request_id(Id, Headers, Clean),
         additional_info => permitio_redact:json(Info, Secrets),
         retry_after => retry_after(Status, Headers)
     }),
@@ -89,9 +90,8 @@ unexpected(#{secrets := Secrets} = Context, #{status := Status} = Response, Why)
 unexpected_response(Context, #{status := Status, headers := Headers}, Text) ->
     #{operation := Operation, secrets := Secrets} = Context,
     Error = new(unexpected_response, Operation, Text),
-    maps:merge(
-        Error#{status => Status}, given(#{request_id => request_id(none, Headers, Secrets)})
-    ).
+    Id = request_id(none, Headers, permitio_redact:cleaner(Secrets)),
+    maps:merge(Error#{status => Status}, given(#{request_id => Id})).
 
 %% A call that ended without a reply that can be used.
 -spec from_failure(context(), failure()) -> permitio:error().
@@ -195,28 +195,28 @@ kind(_) -> api.
 given(Said) ->
     maps:filter(fun(_, Value) -> Value =/= none andalso Value =/= null end, Said).
 
-clean(none, _) ->
+cleaned(none, _) ->
     none;
-clean(Text, Secrets) ->
-    case permitio_redact:text(Text, Secrets) of
+cleaned(Text, Clean) ->
+    case Clean(Text) of
         ~"" -> none;
-        Clean -> Clean
+        Cleaned -> Cleaned
     end.
 
-clean_field(#{location := Location, message := Message, type := Type}, Secrets) ->
+clean_field(#{location := Location, message := Message, type := Type}, Clean) ->
     given(#{
-        location => permitio_redact:text(Location, Secrets),
-        message => permitio_redact:text(Message, Secrets),
-        type => clean(Type, Secrets)
+        location => Clean(Location),
+        message => Clean(Message),
+        type => cleaned(Type, Clean)
     }).
 
-detail(#{message := Message, title := Title, fields := Failed}, Fields, Secrets) ->
+detail(#{message := Message, title := Title, fields := Failed}, Fields, Clean) ->
     More = length(Failed) - ?MAX_LISTED_FIELDS,
-    case {clean(Message, Secrets), Fields} of
-        {none, []} -> clean(Title, Secrets);
-        {Clean, []} -> Clean;
-        {none, _} -> clean(summary(Fields, More), Secrets);
-        {Clean, _} -> clean(<<Clean/binary, $\s, (summary(Fields, More))/binary>>, Secrets)
+    case {cleaned(Message, Clean), Fields} of
+        {none, []} -> cleaned(Title, Clean);
+        {Start, []} -> Start;
+        {none, _} -> cleaned(summary(Fields, More), Clean);
+        {Start, _} -> cleaned(<<Start/binary, $\s, (summary(Fields, More))/binary>>, Clean)
     end.
 
 summary(Fields, More) ->
@@ -229,10 +229,10 @@ summary(Fields, More) ->
         [[~"; and ", integer_to_binary(More), ~" more"] || More > 0]
     ]).
 
-request_id(Id, Headers, Secrets) ->
-    case clean(Id, Secrets) of
-        none -> clean(maps:get(~"x-request-id", Headers, none), Secrets);
-        Clean -> Clean
+request_id(Id, Headers, Clean) ->
+    case cleaned(Id, Clean) of
+        none -> cleaned(maps:get(~"x-request-id", Headers, none), Clean);
+        Cleaned -> Cleaned
     end.
 
 retry_after(429, #{~"retry-after" := Header}) ->

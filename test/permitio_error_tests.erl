@@ -590,6 +590,24 @@ gives_at_most_a_thousand_fields_test_() ->
         ?assertEqual(1000, length(Fields))
     end}.
 
+%% A proxy config can have hundreds of mapping rules with a secret in each, and its error can have a
+%% field for each rule. How often a secret is opened shows how often it is prepared.
+prepares_the_secrets_once_for_all_fields_test() ->
+    Opened = fun(Count) ->
+        Counter = counters:new(1, []),
+        Secret = fun() ->
+            ok = counters:add(Counter, 1, 1),
+            <<?KEY>>
+        end,
+        Field = #{~"loc" => [<<?KEY>>], ~"msg" => <<?KEY>>, ~"type" => <<?KEY>>},
+        Body = #{~"detail" => lists:duplicate(Count, Field)},
+        #{fields := Fields} = Error = reply((api())#{secrets := [Secret]}, 422, Body),
+        holds_no_key(Error),
+        ?assertEqual(Count, length(Fields)),
+        counters:get(Counter, 1)
+    end,
+    ?assertEqual(Opened(1), Opened(100)).
+
 %%% Helpers
 
 reply(Context, Status, #{} = Body) ->
