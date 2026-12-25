@@ -523,14 +523,26 @@ answered(Answer, Begin, Call, #{attempt := Attempt} = State) ->
         _ ->
             case permitio_retry:next(Rule, Answer, State, Settings#{deadline => Deadline}) of
                 {again, Wait, Next} ->
-                    timer:sleep(Wait),
-                    attempt(Call, Next);
+                    case pause(map_get(client, Call), Wait) of
+                        ok -> attempt(Call, Next);
+                        stopped -> failed({error, {sent, stopped}}, Call, State)
+                    end;
                 {late, Wait} ->
                     {error, Error} = failed(Answer, Call, State),
                     {late, Wait, Error};
                 stop ->
                     failed(Answer, Call, State)
             end
+    end.
+
+%% Waits this long, or until the client ends.
+pause(Client, Wait) ->
+    Monitor = monitor(process, Client),
+    receive
+        {'DOWN', Monitor, process, _, _} -> stopped
+    after Wait ->
+        true = demonitor(Monitor, [flush]),
+        ok
     end.
 
 shown_status({ok, #{status := Status}}) -> Status;

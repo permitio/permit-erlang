@@ -283,35 +283,30 @@ stops_once_test() ->
     end).
 
 a_stop_ends_the_calls_in_progress_test_() ->
+    Known = #{project => ~"p", environment => ~"e"},
+    Busy = {reply, 503, [{~"Retry-After", ~"3"}], ~""},
     [
         {Title, fun() ->
-            permitio_fixture:run(#{max_retries => 3, scope => Scope}, Plan, fun(Client, Stub) ->
-                Calls = [in_process(fun() -> timed(fun() -> get_user(Client) end) end)],
+            Options = #{name => my_permit, max_retries => 3, scope => Scope},
+            permitio_fixture:run(Options, [Step], fun(Client, Stub) ->
+                Calls = [in_process(fun() -> timed(fun() -> get_user(my_permit) end) end)],
                 wait_until(fun() -> permitio_stub:requests(Stub) =/= [] end),
-                timer:sleep(20),
+                timer:sleep(100),
                 ok = permitio:stop(Client),
                 [{Ms, Result}] = results(Calls),
                 ?assertMatch({error, #{kind := closed, operation := ~"get_user"}}, Result),
                 ?assert(Ms < 1000, Ms),
+                ?assertEqual(1, length(permitio_stub:requests(Stub))),
                 wait_until(fun() -> permitio_stub:open_connections(Stub) =:= 0 end)
             end)
         end}
-     || {Title, Scope, Plan} <- [
-            {"that wait for a reply", #{project => ~"p", environment => ~"e"}, [{stall, 5000}]},
-            {"that wait for the scope", unset, [{stall, 5000}]}
+     || {Title, Scope, Step} <- [
+            {"that wait for a reply", Known, {stall, 5000}},
+            {"that wait for the scope", unset, {stall, 5000}},
+            {"that wait for the next attempt", Known, Busy},
+            {"that wait for the next attempt to get the scope", unset, Busy}
         ]
     ].
-
-%% The wait before the next attempt goes on, but nothing is sent after it.
-a_stop_between_two_attempts_sends_nothing_more_test() ->
-    Busy = {reply, 503, [{~"Retry-After", ~"1"}], ~""},
-    permitio_fixture:run(#{max_retries => 3}, [Busy], fun(Client, Stub) ->
-        Calls = [in_process(fun() -> get_user(Client) end)],
-        wait_until(fun() -> permitio_stub:requests(Stub) =/= [] end),
-        ok = permitio:stop(Client),
-        ?assertMatch([{error, #{kind := closed}}], results(Calls)),
-        ?assertEqual(1, length(permitio_stub:requests(Stub)))
-    end).
 
 %% Connections
 
