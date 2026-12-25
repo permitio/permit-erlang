@@ -650,6 +650,8 @@ Supervisor.start_link(children, strategy: :one_for_one)
 The functions are the same as in Erlang, and the strings of Elixir are right for all texts:
 
 ```elixir
+require Logger
+
 def may_read?(user_id, report_id) do
   report = %{type: "document", key: report_id, tenant: "acme"}
 
