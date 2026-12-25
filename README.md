@@ -471,7 +471,9 @@ Level = maps:get(~"level", Attributes, 0).
 | Access requests and operation approvals | `requesting_user_email`, `requesting_user_first_name`, `requesting_user_last_name` |
 | Audit logs | `user_email`, `user_name`, `context`, `input`, `result`, `raw_data`, `organization_object`, `project_object`, `environment_object`, `pdp_config_object` |
 | Projects, environments and configs of Permit Elements | `settings` |
-| Webhooks, mapping rules of proxy configs, and the result of copying an environment | `url`, `headers`, `additional_info` |
+| Webhooks | `url` |
+| Mapping rules of proxy configs | `headers` |
+| The `error` of a task that copies an environment or changes a policy guard | `additional_info` |
 | Credentials: API keys, proxy configs and the login to Permit Elements | `secret`, `token`, `elements_token`, `redirect_url` |
 
 - Keys are not hidden, so use keys that say nothing about a person.
