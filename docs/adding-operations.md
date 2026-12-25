@@ -270,8 +270,9 @@ user(Key) ->
 
 The wire cases in `api-specs/conformance` check the request, the reply and the error of every
 operation, with the same data for each Permit SDK. `permitio_conformance_tests` plays them against
-the stub server of the spec kit, which needs Python 3.11 or later. So the test of a service only
-needs what they cannot show: arguments that are refused, a resend rule of its own,
+the stub server of the spec kit, which needs Python 3.11 or later. It also fails if the test module
+of the service does not call the function. Beside this call, the test of a service only needs what
+the cases cannot show: arguments that are refused, a resend rule of its own,
 `permitio:wait_for_sync/2`, an iterator over two pages, and credentials that a reply repeats.
 
 ```sh

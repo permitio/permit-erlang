@@ -87,6 +87,9 @@ finds_a_problem_test_() ->
             {"line 2: the code in the doc calls lists:mop/1, which is not there", [
                 "-moduledoc \"\"\"", "```erlang", "lists:mop([])", "```", "\"\"\"."
             ]},
+            {"line 2: the code in the doc calls no_such_module:a/0, which is not there", [
+                "-moduledoc \"\"\"", "```erlang", "no_such_module:a()", "```", "\"\"\"."
+            ]},
             {"line 2: the code in the doc is wrong, line 2: syntax error before: '.'", [
                 "-moduledoc \"\"\"", "```erlang", "a(", "```", "\"\"\"."
             ]}
@@ -197,8 +200,7 @@ many_parameters(Forms) ->
      || {function, Anno, Name, Arity, _} <- Forms, Arity > ?MAX_PARAMETERS
     ].
 
-%% Code that a user copies from the docs has to compile, and to call functions that are there. A
-%% module that is not there can be a service that comes later.
+%% Code that a user copies from the docs has to compile, and to call functions that are there.
 code_in_docs(Forms) ->
     [
         {Anno, Problem}
@@ -215,8 +217,7 @@ problems_of_code({ok, #{calls := Calls}}) ->
     [
         io_lib:format("the code in the doc calls ~ts:~ts/~b, which is not there", [M, F, A])
      || {M, F, A} <- Calls,
-        code:ensure_loaded(M) =:= {module, M},
-        not erlang:function_exported(M, F, A)
+        code:ensure_loaded(M) =/= {module, M} orelse not erlang:function_exported(M, F, A)
     ].
 
 %% Expressions

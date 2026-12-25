@@ -41,7 +41,7 @@
     api := binary(),
     pdp := binary(),
     control := binary(),
-    %% {passed, Operation} for a case with a result, {left_out, Operation} and {skipped, Id}.
+    %% {passed, Operation} for a case with a result, {called, {Module, Function}} and {skipped, Id}.
     done := ets:table(),
     %% What the SDK showed in the case that runs: {event | text, Text}.
     shown := ets:table(),
@@ -61,7 +61,8 @@ wire_cases_test_() ->
              || {#{~"id" := Id} = Case, Secrets} <- Selected
             ],
             {"skips only what Erlang does not have", fun() -> check_skipped(Run) end},
-            {"each operation has a case with a result", fun() -> check_operations(Run) end}
+            {"each operation has a case with a result", fun() -> check_operations(Run) end},
+            {"each function has a unit test", fun() -> check_unit_tests(Run) end}
         ]
     end}.
 
@@ -125,8 +126,8 @@ stop(#{stub := Stub, log_level := Level, done := Done}) ->
     ok = logger:set_primary_config(level, Level),
     ok = logger:remove_primary_filter(?MODULE),
     true = port_close(Stub),
-    io:format(user, "~nOperations with a result: ~b, not there yet: ~b~n", [
-        length(done(passed, Done)), length(done(left_out, Done))
+    io:format(user, "~nOperations with a result: ~b of ~b~n", [
+        length(done(passed, Done)), length(operations())
     ]).
 
 %% Sends a command to the stub, on a connection of its own.
@@ -157,8 +158,6 @@ play(#{~"id" := Id, ~"operation" := Operation} = Case, Secrets, Run) ->
     _ = command(Run, ~"/case", #{id => Id}),
     true = ets:delete_all_objects(Shown),
     case in_own_process(fun() -> call(Case, Secrets, Run) end) of
-        left_out ->
-            ets:insert(Done, {{left_out, Operation}});
         {ok, Result} ->
             finish(Case, #{ok => Result}, Run),
             ets:insert(Done, {{passed, Operation}});
@@ -193,7 +192,7 @@ in_own_process(Fun) ->
         error(the_call_does_not_return)
     end.
 
-call(Case, Secrets, #{api := Api, pdp := Pdp, shown := Shown}) ->
+call(Case, Secrets, #{api := Api, pdp := Pdp, shown := Shown} = Run) ->
     #{~"api_key" := Key} = Secrets,
     Defaults = #{~"api_key" => Key, ~"api_url" => Api, ~"pdp_url" => Pdp},
     Settings = maps:merge(Defaults, filled(maps:get(~"client", Case, #{}), Secrets)),
@@ -205,14 +204,13 @@ call(Case, Secrets, #{api := Api, pdp := Pdp, shown := Shown}) ->
                 keep(Shown, text, [Client, View, sys:get_state(Client), sys:get_status(Client)]),
                 Args = filled(map_get(~"args", Case), Secrets),
                 Times = lists:seq(1, maps:get(~"repeat", Case, 1)),
-                lists:last([call_once(Case, View, Args, Shown) || _ <- Times])
+                lists:last([call_once(Case, View, Args, Run) || _ <- Times])
             after
                 ok = permitio:stop(Client)
             end
         end
     catch
-        throw:{unsupported, Reason} -> {unsupported, Reason};
-        throw:left_out -> left_out
+        throw:{unsupported, Reason} -> {unsupported, Reason}
     end.
 
 derive([], Client) ->
@@ -230,11 +228,9 @@ derive([{~"wait_for_sync", #{~"ms" := Wait, ~"policy" := ~"fail"}}], Client) ->
 derive([{~"wait_for_sync", #{~"ms" := Wait}}], Client) ->
     permitio:wait_for_sync(Client, Wait).
 
-call_once(#{~"do" := Do} = Case, Client, Args, Shown) ->
+call_once(#{~"do" := Do} = Case, Client, Args, #{done := Done, shown := Shown}) ->
     Apply = fun(Module, Function, Arguments) ->
-        %% A service that is not written yet has no result.
-        _ = code:ensure_loaded(Module),
-        erlang:function_exported(Module, Function, length(Arguments)) orelse throw(left_out),
+        ets:insert(Done, {{called, {Module, Function}}}),
         Result = apply(Module, Function, Arguments),
         keep(Shown, text, [Result]),
         Result
@@ -284,14 +280,48 @@ check_skipped(#{done := Done}) ->
     ],
     ?assertEqual(Expected, done(skipped, Done)).
 
-%% The operations of the API and the routes of the PDP container.
 check_operations(#{done := Done}) ->
+    ?assertEqual([], operations() -- done(passed, Done)).
+
+%% The operations of the API and the routes of the PDP container that CASES selects.
+operations() ->
     #{~"operations" := Operations, ~"container_routes" := Routes} = read("api-specs/ir.json"),
-    Expected =
+    [
+        Id
+     || #{~"id" := Id, ~"service" := Service, ~"method" := Method} <- Operations,
+        is_selected(names(<<Service/binary, ".", Method/binary>>))
+    ] ++
+        [Id || #{~"id" := Id, ~"operation" := Do} <- Routes, is_selected(names(Do))].
+
+%% The cases are the same for all SDKs, so what only this one does needs a test of its own.
+check_unit_tests(#{done := Done}) ->
+    Called = done(called, Done),
+    Tested = #{Module => tested(Module) || {Module, _} <- Called},
+    ?assertEqual(
+        [],
         [
-            Id
-         || #{~"id" := Id, ~"service" := Service, ~"method" := Method} <- Operations,
-            is_selected(names(<<Service/binary, ".", Method/binary>>))
-        ] ++
-            [Id || #{~"id" := Id, ~"operation" := Do} <- Routes, is_selected(names(Do))],
-    ?assertEqual([], (Expected -- done(passed, Done)) -- done(left_out, Done)).
+            Call
+         || {Module, Function} = Call <- Called, not lists:member(Function, map_get(Module, Tested))
+        ]
+    ).
+
+%% The names in the tests of a module, without those of functions of other modules.
+tested(Module) ->
+    lists:usort(
+        lists:flatmap(
+            fun(Tests) ->
+                {ok, Forms} = epp:parse_file("test/" ++ atom_to_list(Tests) ++ ".erl", []),
+                names_of(Module, Forms)
+            end,
+            tests_of(Module)
+        )
+    ).
+
+tests_of(permitio) -> [permitio_tests, permitio_client_tests];
+tests_of(Module) -> [list_to_atom(atom_to_list(Module) ++ "_tests")].
+
+names_of(Module, {remote, _, {atom, _, Other}, {atom, _, _}}) when Other =/= Module -> [];
+names_of(_, {atom, _, Name}) -> [Name];
+names_of(Module, Parts) when is_tuple(Parts) -> names_of(Module, tuple_to_list(Parts));
+names_of(Module, [Part | Rest]) -> names_of(Module, Part) ++ names_of(Module, Rest);
+names_of(_, _) -> [].

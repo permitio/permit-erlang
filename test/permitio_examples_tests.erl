@@ -17,20 +17,21 @@ examples_run_test_() ->
      || File <- filelib:wildcard("examples/*.erl")
     ].
 
-%% Only for the services that are there.
 each_service_has_an_example_test_() ->
     {ok, Text} = file:read_file("api-specs/ir.json"),
     #{~"operations" := Operations} = json:decode(Text),
     [
         {Name, ?_assert(filelib:is_regular("examples/" ++ Name ++ "_example.erl"))}
      || Service <- lists:usort([Service || #{~"service" := Service} <- Operations]),
-        Name <- [string:lowercase(re:replace(Service, "[A-Z]", "_&", [global, {return, list}]))],
-        has_functions(list_to_atom("permitio_" ++ Name))
+        Name <- [example_of(Service)]
     ].
 
-has_functions(Module) ->
-    code:ensure_loaded(Module) =:= {module, Module} andalso
-        [] =/= [Name || {Name, _} <- Module:module_info(exports), Name =/= module_info].
+example_of(~"permit") ->
+    "check";
+example_of(~"authZen") ->
+    "authzen";
+example_of(Service) ->
+    string:lowercase(re:replace(Service, "[A-Z]", "_&", [global, {return, list}])).
 
 %% The guide writes the module of the users. It gets another name here, because the SDK has it.
 guide_test_() ->
