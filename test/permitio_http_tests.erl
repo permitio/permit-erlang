@@ -606,6 +606,121 @@ a_connection_ends_with_its_owner_test() ->
         ?assertEqual({close, {error, gone}}, ask(Connection))
     end).
 
+%% The bytes that a socket still has to send keep it open, also without its owner. The server does
+%% not read them, and does not close the connection. TLS waits up to 10 seconds for it.
+a_request_that_nobody_reads_leaves_no_socket_test_() ->
+    [
+        {timeout, 30,
+            {Title, fun() ->
+                run(Kind, [], fun(#{endpoint := #{port := Port}} = Context) ->
+                    Deaf = Server(Port),
+                    Connection = connect(Context, #{port => Deaf}),
+                    Test = self(),
+                    Body = binary:copy(~"x", 32 * ?MIB),
+                    _ = spawn_link(fun() ->
+                        Test ! {answer, ask(Connection, #{body => Body}, Limit)}
+                    end),
+                    wait_until(fun() -> sockets_to(Deaf) =/= [] end),
+                    [Socket] = sockets_to(Deaf),
+                    End(Connection),
+                    receive
+                        {answer, Answer} -> ?assertEqual({close, Expected}, Answer)
+                    end,
+                    wait_until(fun() -> not lists:member(Socket, erlang:ports()) end, Tries)
+                end)
+            end}}
+     || {Title, Kind, Server, Limit, End, Expected, Tries} <- [
+            {"at the time limit", tcp, fun(_) -> silent_server(20000) end, 300, fun(_) -> ok end,
+                {error, timeout}, 400},
+            {"at a stop", tcp, fun(_) -> silent_server(20000) end, 15000,
+                fun(Connection) ->
+                    timer:sleep(200),
+                    exit(Connection, {shutdown, stopped})
+                end,
+                {error, {sent, stopped}}, 400},
+            {"after an early answer", tcp,
+                fun(_) ->
+                    server(fun(Socket) ->
+                        timer:sleep(200),
+                        ok = gen_tcp:send(Socket, [
+                            ~"HTTP/1.1 413 X\r\nConnection: close\r\n", with_rest(~"0", ~"")
+                        ]),
+                        timer:sleep(20000)
+                    end)
+                end,
+                15000, fun(_) -> ok end,
+                {ok, #{
+                    status => 413,
+                    body => ~"",
+                    headers => #{
+                        ~"connection" => ~"close", ~"content-length" => ~"0"
+                    }
+                }},
+                400},
+            {"at the time limit, over TLS", tls, fun server_that_reads_a_handshake/1, 1000,
+                fun(_) -> ok end, {error, timeout}, 2400}
+        ]
+    ].
+
+sockets_to(Port) ->
+    [
+        Socket
+     || Socket <- erlang:ports(),
+        erlang:port_info(Socket, name) =:= {name, "tcp_inet"},
+        inet:peername(Socket) =:= {ok, {{127, 0, 0, 1}, Port}}
+    ].
+
+%% Passes on what a handshake needs, and then reads nothing more.
+server_that_reads_a_handshake(Port) ->
+    server(fun(Client) ->
+        {ok, Server} = gen_tcp:connect({127, 0, 0, 1}, Port, [binary, {active, false}]),
+        pass_on(Client, Server, 16384)
+    end).
+
+pass_on(Client, Server, Left) when Left > 0 ->
+    ok = inet:setopts(Client, [{active, once}]),
+    ok = inet:setopts(Server, [{active, once}]),
+    receive
+        {tcp, Client, Data} ->
+            ok = gen_tcp:send(Server, Data),
+            pass_on(Client, Server, Left - byte_size(Data));
+        {tcp, Server, Data} ->
+            ok = gen_tcp:send(Client, Data),
+            pass_on(Client, Server, Left)
+    end;
+pass_on(_, _, _) ->
+    timer:sleep(20000).
+
+%% With `show_econnreset`, a reset is not a normal end.
+ends_a_connection_without_a_reset_test_() ->
+    [
+        {Title, fun() ->
+            run([], fun(Context) ->
+                Test = self(),
+                Port = server(fun(Socket) ->
+                    ok = inet:setopts(Socket, [{show_econnreset, true}]),
+                    {ok, _} = gen_tcp:recv(Socket, 0),
+                    ok = gen_tcp:send(Socket, [?OK, Header, with_rest(~"14", ?YES)]),
+                    Test ! {ended, gen_tcp:recv(Socket, 0, 4000)}
+                end),
+                Connection = connect(Context, #{port => Port, idle => Idle}),
+                ?assertMatch({_, {ok, #{body := ?YES}}}, ask(Connection)),
+                End(Connection),
+                receive
+                    {ended, Result} -> ?assertEqual({error, closed}, Result)
+                end
+            end)
+        end}
+     || {Title, Header, Idle, End} <- [
+            {"that nobody uses", ~"", 50, fun(_) -> ok end},
+            {"at a stop", ~"", 30000, fun(Connection) ->
+                timer:sleep(20),
+                exit(Connection, {shutdown, stopped})
+            end},
+            {"that the server wants to close", ~"Connection: close\r\n", 30000, fun(_) -> ok end}
+        ]
+    ].
+
 %% Secrets. `run/3` also fails if the logger got any event.
 
 a_request_that_cannot_be_written_shows_nothing_test_() ->

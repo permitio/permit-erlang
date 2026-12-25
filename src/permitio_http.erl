@@ -47,6 +47,11 @@
 -define(MAX_SIZE_LINE, 4096).
 -define(MAX_TRAILERS, 100).
 -define(IDLE, 30000).
+%% During a call. Without it, what is still to be sent keeps the socket open after its owner ended,
+%% for as long as the server does not read it.
+-define(END_AT_ONCE, {linger, {true, 0}}).
+%% Between two calls. The server sees the end of the connection and not a reset.
+-define(NORMAL_END, {linger, {false, 0}}).
 
 %% The process that calls this owns the connection.
 -spec start_link(endpoint()) -> pid().
@@ -120,7 +125,7 @@ failure(Reason) -> {sent, Reason}.
 
 %% While it is active, the socket reports a close and every byte that nobody asked for.
 idle(Socket, Endpoint) ->
-    case setopts(Socket, [{packet, raw}, {active, once}]) of
+    case setopts(Socket, [?NORMAL_END, {packet, raw}, {active, once}]) of
         ok -> wait(Socket, Endpoint);
         {error, _} -> close(Socket)
     end.
@@ -143,7 +148,7 @@ wait(Socket, Endpoint) ->
 %% `ssl` hands over what it holds before it answers `setopts`, so its messages are enough. A plain
 %% socket is also read once.
 is_quiet({Kind, Raw} = Socket) ->
-    setopts(Socket, [{active, false}]) =:= ok andalso
+    setopts(Socket, [?END_AT_ONCE, {active, false}]) =:= ok andalso
         receive
             {Tag, _} when Tag =:= tcp_closed; Tag =:= ssl_closed -> false;
             {Tag, _, _} when Tag =:= tcp; Tag =:= ssl; Tag =:= tcp_error; Tag =:= ssl_error -> false
@@ -154,8 +159,10 @@ refuse(ReplyTo, Failure) ->
     ReplyTo ! {ReplyTo, close, {error, Failure}},
     unused.
 
-close({Kind, Socket}) ->
-    _ = Kind:close(Socket),
+%% A normal end would wait until the server has read the rest of the request.
+close({Kind, Raw} = Socket) ->
+    _ = has_sent_all(Socket) andalso setopts(Socket, [?NORMAL_END]),
+    _ = Kind:close(Raw),
     unused.
 
 idle_time(Endpoint) ->
@@ -216,7 +223,13 @@ open(Name, Port, Deadline) ->
 
 open(Host, Port, Family, Deadline) ->
     Options = [
-        Family, binary, {active, false}, {packet, raw}, {nodelay, true}, {keepalive, true}
+        Family,
+        binary,
+        {active, false},
+        {packet, raw},
+        {nodelay, true},
+        {keepalive, true},
+        ?END_AT_ONCE
     ],
     gen_tcp:connect(Host, Port, Options, left(Deadline)).
 
@@ -460,6 +473,9 @@ recv({Kind, Socket}, Size, Deadline) ->
         {error, {invalid_packet, _}} -> unreadable(headers_too_long);
         {error, _} -> stop(closed)
     end.
+
+has_sent_all({gen_tcp, Socket}) -> inet:getstat(Socket, [send_pend]) =:= {ok, [{send_pend, 0}]};
+has_sent_all({ssl, Socket}) -> ssl:getstat(Socket, [send_pend]) =:= {ok, [{send_pend, 0}]}.
 
 %% While a reply is read, a socket that has just closed says so at the next read.
 -spec setopts(socket(), [gen_tcp:option() | ssl:socket_option()]) -> ok | {error, term()}.

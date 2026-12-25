@@ -208,15 +208,22 @@ alternative_name(Name) ->
 
 -spec accept(stub(), listener()) -> ok.
 accept(Stub, {gen_tcp, Listener}) ->
-    {ok, Socket} = gen_tcp:accept(Listener),
+    Socket = accepted(fun() -> gen_tcp:accept(Listener) end),
     ok = gen_server:call(Stub, accepted),
     serve(Stub, {gen_tcp, Socket}, ~"");
 accept(Stub, {ssl, Listener}) ->
-    {ok, Accepted} = ssl:transport_accept(Listener),
+    Accepted = accepted(fun() -> ssl:transport_accept(Listener) end),
     ok = gen_server:call(Stub, accepted),
     case ssl:handshake(Accepted, 5000) of
         {ok, Socket} -> serve(Stub, {ssl, Socket}, ~"");
         {error, _} -> ok
+    end.
+
+%% macOS gives an error for a connection that the client reset before it was accepted.
+accepted(Accept) ->
+    case Accept() of
+        {ok, Socket} -> Socket;
+        {error, Reason} when Reason =:= einval; Reason =:= econnaborted -> accepted(Accept)
     end.
 
 serve(Stub, Socket, Received) ->
