@@ -171,9 +171,9 @@ In 1.0 a reply is a map with atoms as names, and it has all fields of its type. 
 value is `null`. So `maps:get(<<"description">>, Role, none)` always returns `none`, and
 `is_map_key(description, Role)` is always true. Compare the value with `null`.
 
-Three parts of a reply leave out a field without a value: a mapping rule of a proxy config, the
-`jwks` of an environment, and the `settings` of a role derivation. Read their optional fields with
-a default, as in `maps:get(priority, Rule, null)`.
+Two parts of a reply leave out a field without a value: a mapping rule of a proxy config, and the
+`jwks` of an environment. Read their optional fields with a default, as in
+`maps:get(priority, Rule, null)`.
 
 Before:
 

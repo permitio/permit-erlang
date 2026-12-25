@@ -3192,8 +3192,6 @@ Returned by `permitio_roles:bulk_replace/2`.
 Sent by `permitio_resource_roles:update_role_derivation_conditions/4`. Returned by
 `permitio_resource_roles:update_role_derivation_conditions/4`.
 
-In a reply too, a field with `=>` is not in the map if it has no value.
-
 - `no_direct_roles_on_object`: If true, the derived role or the specific rule will not apply if
   the resource has any direct role. The SDK sends `false` if it is left out.
 """.

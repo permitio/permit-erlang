@@ -398,8 +398,9 @@ class DocTest(unittest.TestCase):
     def test_says_what_is_sent_for_the_field_that_the_api_needs(self) -> None:
         name = "no_direct_roles_on_object"
         files = emit(model("RoleDerivationSettings", "both", field(name, default=False)))
+        # A reply has its default too, so there is no note that the field can be missing.
         self.assertEqual(
-            doc(files, "role_derivation_settings").splitlines()[-1],
+            doc(files, "role_derivation_settings"),
             f"- `{name}`: The SDK sends `false` if it is left out.",
         )
 

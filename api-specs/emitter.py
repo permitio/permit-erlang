@@ -182,7 +182,11 @@ def _enum(model: dict[str, Any], texts: _Texts) -> str:
 
 def _object(model: dict[str, Any], texts: _Texts) -> str:
     lines = _wrapped(texts.markdown(model["doc"]))
-    if model["direction"] == "both" and not all(field["required"] for field in model["fields"]):
+    can_be_missing = any(
+        not field["required"] and (model["name"], field["name"]) not in _ALWAYS
+        for field in model["fields"]
+    )
+    if model["direction"] == "both" and can_be_missing:
         lines += ["", _MISSING_IN_A_REPLY]
     if model["stage"] == "early-access":
         lines += ["", "Early access: it can change, also in a minor release."]
