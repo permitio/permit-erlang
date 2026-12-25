@@ -109,6 +109,46 @@ a_field_that_the_api_needs_is_sent_with_its_default_test() ->
         written(role_derivation_settings, #{no_direct_roles_on_object => true})
     ).
 
+%% Without an object, the invite gives the role in the whole tenant.
+the_object_of_an_invite_is_null_only_if_it_is_left_out_test() ->
+    Invite = #{email => ~"e", role_id => ~"r", tenant_id => ~"t", status => ~"pending"},
+    ?assertMatch(#{~"resource_instance_id" := null}, written(user_invite_create, Invite)),
+    ?assertMatch(
+        #{~"resource_instance_id" := ~"i"},
+        written(user_invite_create, Invite#{resource_instance_id => ~"i"})
+    ),
+    refused(
+        user_invite_create,
+        Invite#{resource_instance_id => null},
+        ~"user.resource_instance_id cannot be null here. Leave the field out"
+    ).
+
+a_blank_key_of_a_role_is_refused_test_() ->
+    Role = #{role => ~"r", tenant => ~"t"},
+    [
+        {
+            lists:flatten(io_lib:format("~s of ~s: ~p", [Key, Model, Blank])),
+            fun() ->
+                Problem = [Path, $., atom_to_binary(Key), ~" is blank. Give its key or ID"],
+                refused(Model, Given(Blank), iolist_to_binary(Problem))
+            end
+        }
+     || Blank <- [~"", ~" ", <<16#A0/utf8, "\t">>],
+        {Model, Key, Path, Given} <- [
+            {user_role_create, tenant, ~"user", fun(Text) -> Role#{tenant := Text} end},
+            {user_role_create, resource_instance, ~"user", fun(Text) ->
+                Role#{resource_instance => Text}
+            end},
+            {user_role_remove, tenant, ~"user", fun(Text) -> Role#{tenant := Text} end},
+            {user_create, tenant, ~"user.role_assignments[0]", fun(Text) ->
+                #{key => ~"a", role_assignments => [Role#{tenant := Text}]}
+            end},
+            {user_role_create, tenant, ~"user", fun(Text) ->
+                Role#{tenant := permitio_hidden:wrap(Text)}
+            end}
+        ]
+    ].
+
 undefined_and_nil_are_refused_with_what_to_do_test_() ->
     Config = #{key => ~"k", name => ~"n"},
     [

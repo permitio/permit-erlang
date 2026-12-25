@@ -155,6 +155,21 @@ class RequestFieldTest(unittest.TestCase):
             redacted=True,
         )
 
+    def test_a_blank_text_is_refused(self) -> None:
+        self._check("x => binary()", "nullable, not_blank", nullable=True, refuses=["blank"])
+
+    def test_an_object_of_an_invite_is_sent_as_null_only_if_it_is_left_out(self) -> None:
+        name = "resource_instance_id"
+        more: dict[str, Any] = {"required": True, "nullable": True, "refuses": ["blank"]}
+        text = "Leave it out for a role in the tenant."
+        files = emit(model("UserInviteCreate", "request", field(name, doc=text, **more)))
+        self.assertEqual(types(files, "user_invite_create"), [f"{name} => binary()"])
+        self.assertEqual(
+            rows(files, "user_invite_create"),
+            [f'{{{name}, <<"{name}">>, string, [{{always, null}}, not_blank]}}'],
+        )
+        self.assertEqual(doc(files, "user_invite_create"), f"- `{name}`: {text}")
+
     def test_a_field_that_the_api_needs_is_sent_with_its_default(self) -> None:
         settings = field("no_direct_roles_on_object", {"kind": "boolean"}, default=False)
         files = emit(model("RoleDerivationSettings", "both", settings))
@@ -320,7 +335,11 @@ class UnknownTest(unittest.TestCase):
         self._refuses("is not a plain atom", enum("End", "x"))
 
     def test_a_value_that_the_codec_cannot_refuse(self) -> None:
-        self._refuses("A.x", model("A", "request", field("x", refuses=["blank"])))
+        integer = {"kind": "integer"}
+        for more in ({"refuses": ["colon"]}, {"refuses": ["blank"], "kind": integer}):
+            with self.subTest(more):
+                self._refuses("A.x", model("A", "request", field("x", **more)))
+        self._refuses("A.x", model("A", "reply", field("x", refuses=["blank"])))
 
 
 class DocTest(unittest.TestCase):

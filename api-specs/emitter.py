@@ -55,6 +55,9 @@ _ARITIES = {
 _MODULES = {"permit": "permitio", "authZen": "permitio_authzen"}
 # The fields that are sent with their default, because the API needs a value.
 _ALWAYS = {("RoleDerivationSettings", "no_direct_roles_on_object")}
+# The fields that the API needs, and that are sent as null if the caller leaves them out. A null from
+# the caller is refused: a lookup that found no object would give the role in the whole tenant.
+_NULL_IF_LEFT_OUT = {("UserInviteCreate", "resource_instance_id")}
 _DIRECTIONS = ("request", "reply", "both")
 _KEYWORDS = frozenset(
     "after and andalso band begin bnot bor bsl bsr bxor case catch cond div else end fun if let "
@@ -85,7 +88,8 @@ def _check(model: dict[str, Any]) -> None:
     if model["direction"] not in _DIRECTIONS:
         raise ValueError(f"The emitter does not know the direction {model['direction']} of {name}.")
     for field in model.get("fields", []):
-        if field["refuses"]:
+        is_known = field["refuses"] == ["blank"] and field["type"]["kind"] in ("string", "uuid")
+        if field["refuses"] and (model["direction"] == "reply" or not is_known):
             raise ValueError(f"The codec has no rule for `refuses` of {name}.{field['name']}.")
 
 
@@ -193,7 +197,7 @@ def _object(model: dict[str, Any], texts: _Texts) -> str:
     lines.append("")
     for field in model["fields"]:
         lines += _field_doc(field, model, texts)
-    fields = ",\n".join(f"    {_field(f, model['direction'])}" for f in model["fields"])
+    fields = ",\n".join(f"    {_field(f, model)}" for f in model["fields"])
     return f"{_doc(lines)}\n-type {_atom(_snake(model['name']))}() :: #{{\n{fields}\n}}."
 
 
@@ -231,7 +235,8 @@ def _field_doc(field: dict[str, Any], model: dict[str, Any], texts: _Texts) -> l
 
 def _notes_for_a_caller(field: dict[str, Any], model: str, texts: _Texts) -> list[str]:
     notes = ["`null` clears it."] if field["clears"] else []
-    if _is_sent_as_null(field):
+    # The text of the kit already says it for the others.
+    if _is_sent_as_null(field) and (model, field["name"]) not in _NULL_IF_LEFT_OUT:
         notes.append("The SDK sends `null` if it is left out.")
     default = json.dumps(field["default"])
     if (model, field["name"]) in _ALWAYS:
@@ -247,7 +252,8 @@ def _is_sent_as_null(field: dict[str, Any]) -> bool:
     return field["required"] and field["nullable"] and not field["clears"]
 
 
-def _field(field: dict[str, Any], direction: str) -> str:
+def _field(field: dict[str, Any], model: dict[str, Any]) -> str:
+    direction = model["direction"]
     value = _erlang_type(field["type"], direction)
     hidden = [f"permitio:hidden({value})"] if field["secret"] or field["redacted"] else []
     if direction == "reply":
@@ -256,7 +262,8 @@ def _field(field: dict[str, Any], direction: str) -> str:
     else:
         arrow = ":=" if field["required"] and not _is_sent_as_null(field) else "=>"
         options = [value, *hidden]
-        null = field["clears"] or _is_sent_as_null(field)
+        takes_null = (model["name"], field["name"]) not in _NULL_IF_LEFT_OUT
+        null = takes_null and (field["clears"] or _is_sent_as_null(field))
     if null:
         options.append("null")
     start = f"{_atom(field['sdk_name'])} {arrow}"
@@ -313,7 +320,7 @@ def _specs_module(models: list[dict[str, Any]]) -> str:
         "    | {list | map, type()} | {model, atom()}.",
         "-type flag() ::\n"
         "    required | nullable | clears | secret | redacted\n"
-        "    | {default | always, permitio_json:json()}.",
+        "    | not_blank | {default | always, permitio_json:json()}.",
         "-type field() :: {atom(), binary(), type(), [flag()]}.",
         "-spec model(atom()) -> {request | reply | both, [field()]}.\n" + ";\n".join(clauses) + ".",
     ]
@@ -322,6 +329,10 @@ def _specs_module(models: list[dict[str, Any]]) -> str:
 
 def _row(model: dict[str, Any], field: dict[str, Any]) -> str:
     flags = [f for f in ("required", "nullable", "clears", "secret", "redacted") if field[f]]
+    if (model["name"], field["name"]) in _NULL_IF_LEFT_OUT:
+        flags = ["{always, null}"]
+    if field["refuses"]:
+        flags.append("not_blank")
     if (model["name"], field["name"]) in _ALWAYS:
         flags.append(f"{{always, {_term(field['default'])}}}")
     elif model["direction"] == "reply" and field["default"] is not None and not field["required"]:

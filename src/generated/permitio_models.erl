@@ -649,7 +649,8 @@ Sent by `permitio_condition_sets:create/2`.
   same resource.
 
   Parent Condition Set.
-- `resource_id`: The key or ID of the resource. A resource set needs it.
+- `resource_id`: The key or ID of the resource. A resource set needs it, and also the type
+  `resourceset`.
 
   For ResourceSets, the id of the base resource.
 - `type`: If you leave it out, the set is a user set.
@@ -2957,7 +2958,7 @@ Sent by `permitio_role_assignments:assign/2` or `permitio_role_assignments:bulk_
 }.
 
 -doc """
-Returned by `permitio_role_assignments:list/2` or `permitio_role_assignments:list_detailed/2`.
+Returned by `permitio_role_assignments:list_detailed/2`.
 
 - `created_at`: Date and time when the role assignment was created (ISO_8601 format).
 - `environment_id`: Unique id of the environment that the role assignment belongs to.
@@ -2982,8 +2983,8 @@ Returned by `permitio_role_assignments:list/2` or `permitio_role_assignments:lis
 }.
 
 -doc """
-Returned by `permitio_role_assignments:assign/2`, `permitio_role_assignments:list/2`,
-`permitio_role_assignments:unassign/2` and 2 more.
+Returned by `permitio_role_assignments:assign/2`, `permitio_role_assignments:list/2` or
+`permitio_users:assign_role/3`.
 
 - `created_at`: Date and time when the role assignment was created (ISO_8601 format).
 - `environment_id`: Unique id of the environment that the role assignment belongs to.
@@ -3463,8 +3464,10 @@ Sent by `permitio_user_invites:create/2`.
   the JWT's verified email must match the invite's. The SDK sends `null` if it is left out.
 - `last_name`: The last name of the user that is being invited. The SDK sends `null` if it is left
   out.
-- `resource_instance_id`: The resource instance id of the user that is being invited. The SDK
-  sends `null` if it is left out.
+- `resource_instance_id`: Leave it out for a role in the tenant. The SDK then sends null, because
+  the API requires the field.
+
+  The resource instance id of the user that is being invited.
 - `role_id`: The role of the user that is being invited.
 - `status`: The status of the user invite.
 - `tenant_id`: The tenant id of the user that is being invited.
@@ -3474,7 +3477,7 @@ Sent by `permitio_user_invites:create/2`.
     first_name => binary() | permitio:hidden(binary()) | null,
     key => binary() | null,
     last_name => binary() | permitio:hidden(binary()) | null,
-    resource_instance_id => binary() | null,
+    resource_instance_id => binary(),
     role_id := binary(),
     status := user_invite_status(),
     tenant_id := binary()

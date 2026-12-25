@@ -1558,7 +1558,7 @@
             first_name => binary() | permitio:hidden(binary()) | null,
             key => binary() | null,
             last_name => binary() | permitio:hidden(binary()) | null,
-            resource_instance_id => binary() | null,
+            resource_instance_id => binary(),
             role_id := binary(),
             status := user_invite_status(),
             tenant_id := binary()}.

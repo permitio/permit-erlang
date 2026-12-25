@@ -12,7 +12,7 @@
 
 -type flag() ::
     required | nullable | clears | secret | redacted
-    | {default | always, permitio_json:json()}.
+    | not_blank | {default | always, permitio_json:json()}.
 
 -type field() :: {atom(), binary(), type(), [flag()]}.
 
@@ -438,9 +438,9 @@ model(error_details) -> {reply, [
 ]};
 model(group_add_role) -> {request, [
     {resource, <<"resource">>, string, [required]},
-    {resource_instance, <<"resource_instance">>, string, [required]},
+    {resource_instance, <<"resource_instance">>, string, [required, not_blank]},
     {role, <<"role">>, string, [required]},
-    {tenant, <<"tenant">>, string, [required]}
+    {tenant, <<"tenant">>, string, [required, not_blank]}
 ]};
 model(group_assign_user) -> {request, [
     {tenant, <<"tenant">>, string, [required]}
@@ -980,9 +980,9 @@ model(resource_update) -> {request, [
     {urn, <<"urn">>, string, [nullable]}
 ]};
 model(role_assignment_create) -> {request, [
-    {resource_instance, <<"resource_instance">>, string, [nullable]},
+    {resource_instance, <<"resource_instance">>, string, [nullable, not_blank]},
     {role, <<"role">>, string, [required]},
-    {tenant, <<"tenant">>, string, [nullable]},
+    {tenant, <<"tenant">>, string, [nullable, not_blank]},
     {user, <<"user">>, string, [required]}
 ]};
 model(role_assignment_detailed_read) -> {reply, [
@@ -1013,9 +1013,9 @@ model(role_assignment_read) -> {reply, [
     {user_id, <<"user_id">>, string, [required]}
 ]};
 model(role_assignment_remove) -> {request, [
-    {resource_instance, <<"resource_instance">>, string, [nullable]},
+    {resource_instance, <<"resource_instance">>, string, [nullable, not_blank]},
     {role, <<"role">>, string, [required]},
-    {tenant, <<"tenant">>, string, [required]},
+    {tenant, <<"tenant">>, string, [required, not_blank]},
     {user, <<"user">>, string, [required]}
 ]};
 model(role_assignment_resource_instance) -> {reply, [
@@ -1168,10 +1168,10 @@ model(user_invite_create) -> {request, [
     {first_name, <<"first_name">>, string, [required, nullable, redacted]},
     {key, <<"key">>, string, [required, nullable]},
     {last_name, <<"last_name">>, string, [required, nullable, redacted]},
-    {resource_instance_id, <<"resource_instance_id">>, string, [required, nullable]},
+    {resource_instance_id, <<"resource_instance_id">>, string, [{always, null}, not_blank]},
     {role_id, <<"role_id">>, string, [required]},
     {status, <<"status">>, string, [required]},
-    {tenant_id, <<"tenant_id">>, string, [required]}
+    {tenant_id, <<"tenant_id">>, string, [required, not_blank]}
 ]};
 model(user_invite_read) -> {reply, [
     {created_at, <<"created_at">>, date_time, [required]},
@@ -1194,10 +1194,11 @@ model(user_invite_update) -> {request, [
     {first_name, <<"first_name">>, string, [required, nullable, clears, redacted]},
     {key, <<"key">>, string, [required, nullable, clears]},
     {last_name, <<"last_name">>, string, [required, nullable, clears, redacted]},
-    {resource_instance_id, <<"resource_instance_id">>, string, [required, nullable, clears]},
+    {resource_instance_id, <<"resource_instance_id">>,
+        string, [required, nullable, clears, not_blank]},
     {role_id, <<"role_id">>, string, [required]},
     {status, <<"status">>, string, [required]},
-    {tenant_id, <<"tenant_id">>, string, [required]}
+    {tenant_id, <<"tenant_id">>, string, [required, not_blank]}
 ]};
 model(user_read) -> {reply, [
     {associated_tenants, <<"associated_tenants">>,
@@ -1225,14 +1226,14 @@ model(user_role) -> {reply, [
     {tenant, <<"tenant">>, string, [required]}
 ]};
 model(user_role_create) -> {request, [
-    {resource_instance, <<"resource_instance">>, string, [nullable]},
+    {resource_instance, <<"resource_instance">>, string, [nullable, not_blank]},
     {role, <<"role">>, string, [required]},
-    {tenant, <<"tenant">>, string, [nullable]}
+    {tenant, <<"tenant">>, string, [nullable, not_blank]}
 ]};
 model(user_role_remove) -> {request, [
-    {resource_instance, <<"resource_instance">>, string, [nullable]},
+    {resource_instance, <<"resource_instance">>, string, [nullable, not_blank]},
     {role, <<"role">>, string, [required]},
-    {tenant, <<"tenant">>, string, [required]}
+    {tenant, <<"tenant">>, string, [required, not_blank]}
 ]};
 model(user_update) -> {request, [
     {attributes, <<"attributes">>, {map, any}, [nullable, clears, redacted]},

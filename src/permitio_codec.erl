@@ -60,7 +60,10 @@ write_field({Key, Name, Type, Flags}, Model, Path) ->
         #{Key := Unset} when Unset =:= undefined; Unset =:= nil ->
             refuse(at(Path, Key), [~"is ", key(Unset), ~". ", advice(Flags)]);
         #{Key := Value} ->
-            [{Name, write(Type, Value, at(Path, Key))}];
+            Json = write(Type, Value, at(Path, Key)),
+            lists:member(not_blank, Flags) andalso is_blank(Json) andalso
+                refuse(at(Path, Key), ~"is blank. Give its key or ID"),
+            [{Name, Json}];
         #{} ->
             case need(Flags) of
                 optional -> [{Name, Default} || {always, Default} <- Flags];
