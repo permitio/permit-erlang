@@ -91,8 +91,8 @@ The options of `start_link/1` and `child_spec/1`. All can be left out.
   They also refuse a key with a backslash, `?`, `#` or an escape such as `%20`, or with a semicolon
   at its end. A container before version 0.9.17 uses only the last value of a filter with several
   values, such as `user` of `permitio_role_assignments:list/2`. Default: `false`.
-- `wait_for_sync`: with `facts_via_pdp`, how long the PDP waits until it has a change. Default: the
-  PDP decides.
+- `wait_for_sync`: with `facts_via_pdp`, how long the PDP waits until it has a change. Default: what
+  the settings of the PDP say, by default 10 seconds.
 - `ca_file`: a PEM file with the certificates of the authorities to trust, in place of those of the
   system. A server certificate that signed itself does not work here.
 - `api_proxy`, `pdp_proxy`: an HTTP proxy, such as `http://proxy.example.com:3128`. The server needs
