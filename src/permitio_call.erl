@@ -43,7 +43,7 @@
     token => term(),
     headers => fun((permitio_json:json()) -> [{binary(), binary()}]),
     %% Credentials in the body that no table marks as secret.
-    secrets => fun((permitio_json:json()) -> [binary()]),
+    secrets => fun((permitio_json:json()) -> [permitio_redact:secret()]),
     max_per_page => pos_integer()
 }.
 

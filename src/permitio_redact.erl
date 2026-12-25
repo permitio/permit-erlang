@@ -4,9 +4,11 @@
 %% secret as it is, as in JSON and as in a URL, and no copy that was changed in another way.
 
 -export([text/2, json/2, key/1]).
--export_type([secrets/0]).
+-export_type([secret/0, secrets/0]).
 
--type secrets() :: [permitio_hidden:hidden(binary())].
+%% Of `Bearer x`, the `x` alone is replaced too, but not if the text is `whole`.
+-type secret() :: binary() | {whole, binary()}.
+-type secrets() :: [permitio_hidden:hidden(secret())].
 
 -define(MARK, ~"[REDACTED]").
 -define(CUT, ~"...").
@@ -72,14 +74,16 @@ forms(Secrets) ->
     lists:usort([
         Form
      || Secret <- Secrets,
-        Whole <- [Secret()],
-        Opened <- [Whole | after_scheme(Whole)],
+        Opened <- texts(Secret()),
         Shown <- [string:trim(one_line(Opened))],
         Shown =/= ~"",
         Form <- [Shown, in_json(Opened), uri_string:quote(Opened)]
     ]).
 
 %% The server can repeat only the `x` of `Bearer x`.
+texts({whole, Text}) -> [Text];
+texts(Text) -> [Text | after_scheme(Text)].
+
 after_scheme(Secret) ->
     Pattern = ~"(?is)^\\s*(?:bearer|basic|token)\\s(.*)",
     case re:run(Secret, Pattern, [unicode, {capture, all_but_first, binary}]) of

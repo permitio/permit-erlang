@@ -264,10 +264,10 @@ says_the_mechanism(_) ->
 secrets(Json) ->
     texts(maps:get(~"secret", Json, null)) ++
         [
-            Value
+            Secret
          || #{~"headers" := Headers} <- maps:get(~"mapping_rules", Json, []),
             Value <- maps:values(Headers),
-            is_long(Value)
+            Secret <- in_a_rule(Value)
         ].
 
 texts(null) ->
@@ -281,7 +281,15 @@ texts(Text) ->
         [_, Password] -> [Text, Password, base64:encode(Text)]
     end.
 
-%% Most headers of a rule are ordinary text, and to replace a `1` would garble other words.
-is_long(Value) ->
+%% Most headers of a rule are ordinary text, and to replace a `1` would garble other words. So the
+%% `1` of `Bearer 1` is replaced only together with its scheme.
+in_a_rule(Value) ->
     Bare = re:replace(Value, ?SCHEME, ~"", [unicode, {return, binary}]),
-    string:length(string:trim(Bare)) >= ?SHORTEST_IN_A_RULE.
+    case {is_long(Value), is_long(Bare)} of
+        {true, true} -> [Value];
+        {true, false} -> [{whole, Value}];
+        {false, false} -> []
+    end.
+
+is_long(Text) ->
+    string:length(string:trim(Text)) >= ?SHORTEST_IN_A_RULE.

@@ -72,6 +72,16 @@ finds_a_secret_without_its_scheme_test_() ->
         ]
     ].
 
+replaces_only_all_of_a_whole_secret_test_() ->
+    [
+        {Text, ?_assertEqual(Clean, permitio_redact:text(Text, hidden([{whole, ~"Token 1/2"}])))}
+     || {Text, Clean} <- [
+            {~"a Token 1/2 b", ~"a [REDACTED] b"},
+            {~"a Token%201%2F2 b", ~"a [REDACTED] b"},
+            {~"a 1/2 b", ~"a 1/2 b"}
+        ]
+    ].
+
 takes_the_longest_of_the_secrets_test() ->
     Secrets = hidden([~"pass", ~"pass word", ~"pass word 2"]),
     ?assertEqual(~"a [REDACTED] b", permitio_redact:text(~"a pass word 2 b", Secrets)).

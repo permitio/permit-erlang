@@ -313,12 +313,16 @@ repeated() ->
         {~"a map of headers", Secret(Headers(?CREDENTIAL)), ?CREDENTIAL},
         {~"a header with a scheme", Secret({headers, Headers(~"token  pw7")}), ~"pw7"}
         | [
-            {~"a header of a rule", (matching(Value))#{secret => null}, ?CREDENTIAL}
-         || Value <- [
-                ?CREDENTIAL,
-                <<"Bearer ", ?CREDENTIAL/binary>>,
-                <<" basic  ", ?CREDENTIAL/binary, " ">>,
-                <<"token ", ?CREDENTIAL/binary>>
+            {~"a header of a rule", (matching(Value))#{secret => null}, Repeated}
+         || {Value, Repeated} <- [
+                {?CREDENTIAL, ?CREDENTIAL},
+                {<<"Bearer ", ?CREDENTIAL/binary>>, ?CREDENTIAL},
+                {<<" basic  ", ?CREDENTIAL/binary, " ">>, ?CREDENTIAL},
+                {<<"token ", ?CREDENTIAL/binary>>, ?CREDENTIAL},
+                {~"Bearer abc1234", ~"Bearer abc1234"},
+                {~" Token abc1234 ", ~"Token abc1234"},
+                {~"token pw7", ~"token pw7"},
+                {~"Basic YTpi", ~"Basic YTpi"}
             ]
         ]
     ].
