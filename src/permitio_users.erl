@@ -282,7 +282,7 @@ get_assigned_roles(Client, User, Options) ->
         options => {[{user, text}, {tenant, text}], with_user(User, Options)},
         %% The user is an argument, so another one in the options is a mistake.
         check => fun(_) ->
-            _ = permitio_codec:text(User, ~"user"),
+            _ = permitio_codec:to_json(string, User, ~"user"),
             permitio_codec:known([tenant], Options, ~"options")
         end,
         reply => {model, role_assignment_read},

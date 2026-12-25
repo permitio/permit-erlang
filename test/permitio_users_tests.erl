@@ -130,6 +130,31 @@ sync_tells_whether_the_user_is_new_test() ->
         ?assertEqual([Request, Request], permitio_fixture:sent(Stub))
     end).
 
+%% An application can use the email as the key, and a reply has it as a hidden value.
+takes_a_hidden_value_as_the_key_of_a_user_test() ->
+    Reply = {reply, 200, (user(~"ann@example.com"))#{email => ~"ann@example.com"}},
+    permitio_fixture:run([Reply, Reply, Reply, {reply, 200, []}], fun(Client, Stub) ->
+        {ok, #{email := Email}} = permitio_users:get(Client, ~"1"),
+        ?assertMatch({ok, _}, permitio_users:sync(Client, #{key => Email, email => Email})),
+        ?assertMatch({ok, _}, permitio_users:get(Client, Email)),
+        Roles = permitio_users:get_assigned_roles(Client, Email),
+        ?assertEqual({ok, []}, permitio_pages:to_list(Roles)),
+        Path = ~"/v2/facts/p/e/users/ann%40example.com",
+        ?assertEqual(
+            [
+                {~"PUT", Path, #{~"key" => ~"ann@example.com", ~"email" => ~"ann@example.com"}},
+                {~"GET", Path, none},
+                {
+                    ~"GET",
+                    <<"/v2/facts/p/e/role_assignments?user=ann%40example.com",
+                        "&page=1&per_page=1000">>,
+                    none
+                }
+            ],
+            tl(permitio_fixture:sent(Stub))
+        )
+    end).
+
 delete_test() ->
     permitio_fixture:run([{reply, 204, [], ~""}], fun(Client, Stub) ->
         ?assertEqual(ok, permitio_users:delete(Client, ~"a|b")),

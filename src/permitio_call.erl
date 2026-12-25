@@ -361,10 +361,12 @@ check(#{check := Check}, Json) ->
 check(_, _) ->
     ok.
 
+%% A hidden value of a reply can be a key too, such as the email of a user.
 args(Request, Mode) ->
+    Given = permitio_hidden:reveal(maps:get(args, Request, #{})),
     #{
         Name => permitio_url:check(Name, Value, Mode)
-     || Key := Value <- maps:get(args, Request, #{}), Name <- [atom_to_binary(Key)]
+     || Key := Value <- Given, Name <- [atom_to_binary(Key)]
     }.
 
 options(#{options := {Table, Options}}) ->

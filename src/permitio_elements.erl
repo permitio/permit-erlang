@@ -127,8 +127,8 @@ login_as(Client, User, Tenant) ->
         path => ~"/v2/auth/elements_login_as",
         body => fun(_) ->
             #{
-                ~"user_id" => permitio_codec:text(User, ~"user"),
-                ~"tenant_id" => permitio_codec:text(Tenant, ~"tenant")
+                ~"user_id" => permitio_codec:to_json(string, User, ~"user"),
+                ~"tenant_id" => permitio_codec:to_json(string, Tenant, ~"tenant")
             }
         end,
         reply => {model, elements_login}

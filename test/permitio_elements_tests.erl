@@ -37,6 +37,18 @@ login_as_hides_the_url_and_the_tokens_test() ->
         )
     end).
 
+%% The key of a user can be their email, and a reply has it as a hidden value.
+login_as_takes_a_hidden_value_as_the_user_test() ->
+    Reply = {reply, 200, #{redirect_url => ~"https://example.com"}},
+    permitio_fixture:run([Reply], fun(Client, Stub) ->
+        Email = permitio_hidden:wrap(~"ann@example.com"),
+        ?assertMatch({ok, _}, permitio_elements:login_as(Client, Email, ~"acme")),
+        ?assertMatch(
+            [{_, _, #{~"user_id" := ~"ann@example.com", ~"tenant_id" := ~"acme"}}],
+            permitio_fixture:sent(Stub)
+        )
+    end).
+
 a_refused_login_is_a_reply_without_tokens_test() ->
     Reply = #{
         redirect_url => ~"https://example.com/denied",
