@@ -81,9 +81,11 @@ Then name it in the `.app.src` file of your application, so that it starts befor
 
 `start_link/1` reads the API key from `PERMIT_API_KEY`, and looks for the PDP at
 `http://localhost:7766` if `PERMIT_PDP_URL` is not set. You can also pass both, as in
-`#{api_key => Key, pdp_url => Url}`. [Settings](#settings) has the others. The client is linked to
-the process that starts it. In a shell, a mistake in your next line ends that process, so start the
-client again after one.
+`#{api_key => Key, pdp_url => Url}`. [Settings](#settings) has the others.
+
+The client is linked to the process that starts it. In a shell, a mistake in a later line ends that
+process, and the client with it. Then run `f(Permit).`, so that the shell forgets the old client, and
+start it again.
 
 Texts are binaries. `~"alice"` is the short form of `<<"alice"/utf8>>`. A string such as `"alice"`
 is refused, and so is an atom.
