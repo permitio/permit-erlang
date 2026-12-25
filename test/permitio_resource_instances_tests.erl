@@ -281,7 +281,10 @@ refuses_test_() ->
                 list(#{tenant => undefined}),
                 "list_resource_instances: tenant is not set. Leave it out"
             },
-            {list(#{resource => ~" "}), "list_resource_instances: resource is blank"},
+            {
+                list(#{resource => ~" "}),
+                "list_resource_instances: resource is blank. Give a value, or leave it out"
+            },
             {
                 list(#{search => []}),
                 "list_resource_instances: search is empty. Leave it out, or name at least one"

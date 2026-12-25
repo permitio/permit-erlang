@@ -4,6 +4,7 @@
 
 -define(RANDOM_INPUTS, 1000).
 -define(NOT_TEXT, "must be text as a binary, such as ~\"alice\"").
+-define(BLANK, "is blank. Give a value, or leave it out").
 -define(NOT_A_TIME, "must be a time such as 2026-01-02T03:04:05Z, or seconds").
 -define(NOT_A_WAIT, "must be a number of milliseconds from 0 to 60000").
 -define(TIME, ~"2026-01-02T03:04:05Z").
@@ -58,8 +59,6 @@ writes_each_kind_test_() ->
             {"blank text", any_text, ~"", [~""]},
             {"one of several texts", texts, ~"b", [~"b"]},
             {"several texts", texts, [~"b", ~"c", ~"b"], [~"b", ~"c", ~"b"]},
-            {"several blank texts", any_texts, [~"", ~" "], [~"", ~" "]},
-            {"one blank text", any_texts, ~"", [~""]},
             {"flag that is on", flag, true, [~"true"]},
             {"flag that is off", flag, false, []},
             {"boolean true", boolean, true, [~"true"]},
@@ -76,11 +75,11 @@ refuses_a_value_of_another_type_test_() ->
             {"string", text, "alice", <<"a ", ?NOT_TEXT>>},
             {"atom", any_text, alice, <<"a ", ?NOT_TEXT>>},
             {"text that is not UTF-8", text, <<255>>, ~"a is not valid UTF-8"},
-            {"blank text", text, ~" ", ~"a is blank"},
-            {"blank text in a list", texts, [~"b", ~""], ~"a is blank"},
+            {"blank text", text, ~" ", <<"a ", ?BLANK>>},
+            {"blank text in a list", texts, [~"b", ~""], <<"a ", ?BLANK>>},
             {"string in place of a list", texts, "alice", <<"a ", ?NOT_TEXT>>},
             {"improper list", texts, [~"b" | ~"c"], <<"a ", ?NOT_TEXT>>},
-            {"map in place of a list", any_texts, #{}, <<"a ", ?NOT_TEXT>>},
+            {"map in place of a list", texts, #{}, <<"a ", ?NOT_TEXT>>},
             {"text for a flag", flag, ~"true", ~"a must be true or false"},
             {"number for a boolean", boolean, 1, ~"a must be true or false"},
             {"zero", count, 0, ~"a must be an integer from 1"},
@@ -100,7 +99,6 @@ refuses_a_filter_without_a_value_test_() ->
             text,
             any_text,
             texts,
-            any_texts,
             flag,
             boolean,
             count,
@@ -119,13 +117,12 @@ says_what_to_do_without_a_value_test_() ->
         ?_assertThrow({invalid_argument, Text}, query([{a, Kind}], #{a => Value}))
      || {Kind, Value, Text} <- [
             {text, null, ~"a is not set. Leave it out"},
-            {any_texts, undefined, ~"a is not set. Leave it out"},
+            {texts, undefined, ~"a is not set. Leave it out"},
             {count, nil, ~"a is not set. Leave it out"},
             {time_from, null, ~"a is not set. Leave it out"},
             {attributes, null, ~"a is not set. Leave it out"},
             {{always, ~"b", ~"c"}, null, ~"a is not set. Leave it out"},
             {texts, [], ~"a is empty. Leave it out, or name at least one"},
-            {any_texts, [], ~"a is empty. Leave it out, or name at least one"},
             {attributes, #{}, ~"a must be a map with at least one attribute"}
         ]
     ].

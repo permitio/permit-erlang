@@ -25,7 +25,7 @@ value to read it, for example `Email()`, or open all of them with `permitio:reve
 The options of `list/2` and `all/2`. All can be left out.
 
 - `search`: only users whose key, email, first name or last name has this text, in upper or lower
-  case. An empty text finds all.
+  case.
 - `search_operator`: where the text of `search` has to be: `~"contains"`, `~"startswith"` or
   `~"endswith"`. Default: `~"contains"`.
 - `role`: only users who have this role in a tenant, as its key or ID. Roles on resource instances
@@ -46,8 +46,8 @@ The options of `list/2` and `all/2`. All can be left out.
 }.
 
 -define(FILTERS, [
-    {search, any_text},
-    {search_operator, any_text},
+    {search, text},
+    {search_operator, text},
     {role, any_text},
     {include_resource_instance_roles, flag}
 ]).

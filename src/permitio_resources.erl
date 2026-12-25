@@ -50,7 +50,7 @@ The options of `list/2` and `all/2`. All can be left out.
 }.
 
 -define(FILTERS, [
-    {search, any_text},
+    {search, text},
     {attributes, attributes},
     {include_built_in, flag},
     {include_total_count, flag}

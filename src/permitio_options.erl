@@ -9,11 +9,10 @@
 -type option() :: {atom(), kind()}.
 -type kind() ::
     text
-    %% A text that can be blank.
+    %% A text that means something else if it is empty.
     | any_text
     %% One text or a list of them. The parameter is repeated.
     | texts
-    | any_texts
     %% Sent only if it is true.
     | flag
     | boolean
@@ -82,16 +81,17 @@ given(attributes, Attributes, Name) ->
 given(Kind, Value, Name) ->
     [{Name, Text} || Text <- values(Kind, Value, Name)].
 
-values(Kind, [], Name) when Kind =:= texts; Kind =:= any_texts ->
+values(texts, [], Name) ->
     permitio_codec:refuse(Name, ~"is empty. Leave it out, or name at least one");
 %% The guard is false for an improper list, which is refused as a text below.
 values(texts, Values, Name) when length(Values) > 0 ->
     lists:flatmap(fun(Value) -> values(text, Value, Name) end, Values);
-values(any_texts, Values, Name) when length(Values) > 0 ->
-    lists:flatmap(fun(Value) -> values(any_text, Value, Name) end, Values);
 values(Kind, Value, Name) when Kind =:= text; Kind =:= texts ->
-    [permitio_codec:not_blank(permitio_codec:text(Value, Name), Name)];
-values(Kind, Value, Name) when Kind =:= any_text; Kind =:= any_texts ->
+    Text = permitio_codec:text(Value, Name),
+    permitio_codec:is_blank(Text) andalso
+        permitio_codec:refuse(Name, ~"is blank. Give a value, or leave it out"),
+    [Text];
+values(any_text, Value, Name) ->
     [permitio_codec:text(Value, Name)];
 values(flag, false, _) ->
     [];

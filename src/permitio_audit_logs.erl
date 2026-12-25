@@ -38,7 +38,7 @@ The options of `list/2` and `all/2`. All can be left out.
   as seconds since 1970. The API takes whole seconds, so a time within a second is moved back to its
   start.
 - `timestamp_to`: only decisions up to this time, in the same form. A time within a second is moved
-  on to its end.
+  on to its end. One of the two times is enough.
 - `users`: only decisions about these users, as one text or a list. Each text is the key, the email
   or the name of a user, in full. The API searches for the text, so it can also find other users:
   `~"ann@acme.com"` finds `joann@acme.com`, and `~"123"` finds `5123`. Compare the `user_key` of
@@ -62,12 +62,12 @@ The options of `list/2` and `all/2`. All can be left out.
 }.
 
 -define(FILTERS, [
-    {action, any_text},
+    {action, text},
     {decision, boolean},
-    {pdp_id, any_text},
-    {query, any_text},
-    {resources, any_texts},
-    {tenant, any_text},
+    {pdp_id, text},
+    {query, text},
+    {resources, texts},
+    {tenant, text},
     {timestamp_from, time_from},
     {timestamp_to, time_to},
     {users, texts}

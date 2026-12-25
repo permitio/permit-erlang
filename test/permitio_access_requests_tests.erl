@@ -192,7 +192,7 @@ refuses_test_() ->
             },
             {
                 fun(Client) -> permitio_access_requests:list(Client, ?ANN, #{role => ~""}) end,
-                "list_access_requests: role is blank"
+                "list_access_requests: role is blank. Give a value, or leave it out"
             },
             {
                 fun(Client) ->

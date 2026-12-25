@@ -32,7 +32,7 @@ The options of `list/2` and `all/2`. All can be left out.
 - `role`: only the invites to this role, as its key or ID.
 - `tenant`: only the invites to this tenant, as its key or ID.
 - `search`: only the invites whose email, key, first name or last name has this text, in upper or
-  lower case. An empty text finds all.
+  lower case.
 - `page`: the number of the page, from 1. `all/2` starts there. Default: 1.
 - `per_page`: how many invites a page has, at most 100. Default: 30, and 100 for `all/2`.
 """.
@@ -44,7 +44,7 @@ The options of `list/2` and `all/2`. All can be left out.
     per_page => pos_integer()
 }.
 
--define(FILTERS, [{role, text}, {tenant, text}, {search, any_text}]).
+-define(FILTERS, [{role, text}, {tenant, text}, {search, text}]).
 
 -doc "Returns the first page of the invites, as `list/2` does.".
 -spec list(permitio:client()) ->

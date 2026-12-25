@@ -667,7 +667,7 @@ refuses_a_wrong_question_without_a_request_test_() ->
             },
             {
                 fun(C) -> permitio:get_local_role_assignments(C, #{user => ~""}) end,
-                ~"get_local_role_assignments: user is blank"
+                ~"get_local_role_assignments: user is blank. Give a value, or leave it out"
             },
             {
                 fun(C) ->

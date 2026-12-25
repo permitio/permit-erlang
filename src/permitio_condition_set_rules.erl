@@ -37,9 +37,9 @@ The options of `list/2` and `all/2`. All can be left out.
 }.
 
 -define(FILTERS, [
-    {user_set, any_text},
-    {permission, any_text},
-    {resource_set, any_text}
+    {user_set, text},
+    {permission, text},
+    {resource_set, text}
 ]).
 
 -doc "Returns the first page of the rules, as `list/2` does.".

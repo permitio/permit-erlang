@@ -55,7 +55,7 @@ The options of `list/2` and `all/2`. All can be left out.
 - `resource`: only groups of this resource type, such as `~"group"`, as its key or ID. The API
   answers with status 400 if the type has no role `member`, for example after its last group was
   deleted.
-- `search`: only groups whose key has this text. An empty text finds all.
+- `search`: only groups whose key has this text.
 - `tenant`: only groups of this tenant, as its key or ID.
 - `page`: the number of the page, from 1. `all/2` starts there. Default: 1.
 - `per_page`: how many groups a page has, at most 100. Default: 30, and 100 for `all/2`.
@@ -81,7 +81,7 @@ The options of the lists of one group: its users, roles, children and parents. A
 
 -define(FILTERS, [
     {resource, text},
-    {search, any_text},
+    {search, text},
     {tenant, text}
 ]).
 

@@ -181,8 +181,14 @@ refuses_test_() ->
         end}
      || {Call, Message} <- [
             {list(#{status => ~"pending"}), "list_user_invites: the options have no status"},
-            {list(#{role => ~""}), "list_user_invites: role is blank"},
-            {list(#{tenant => ~" "}), "list_user_invites: tenant is blank"},
+            {
+                list(#{role => ~""}),
+                "list_user_invites: role is blank. Give a value, or leave it out"
+            },
+            {
+                list(#{tenant => ~" "}),
+                "list_user_invites: tenant is blank. Give a value, or leave it out"
+            },
             {list(#{tenant => null}), "list_user_invites: tenant is not set. Leave it out"},
             {
                 fun(Client) -> permitio_user_invites:get(Client, ~"") end,

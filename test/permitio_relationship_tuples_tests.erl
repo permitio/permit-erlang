@@ -231,7 +231,7 @@ refuses_test_() ->
                 fun(Client) ->
                     permitio_relationship_tuples:list_detailed(Client, #{tenant => ~" "})
                 end,
-                "list_relationship_tuples_detailed: tenant is blank"
+                "list_relationship_tuples_detailed: tenant is blank. Give a value, or leave it out"
             },
             {
                 fun(Client) ->

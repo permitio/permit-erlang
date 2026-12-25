@@ -263,7 +263,10 @@ refuses_test_() ->
         end}
      || {Call, Message} <- [
             {list(#{group => ~"a"}), "list_direct_group: the options have no group"},
-            {list(#{resource => ~" "}), "list_direct_group: resource is blank"},
+            {
+                list(#{resource => ~" "}),
+                "list_direct_group: resource is blank. Give a value, or leave it out"
+            },
             {
                 list(#{tenant => undefined}),
                 "list_direct_group: tenant is not set. Leave it out"

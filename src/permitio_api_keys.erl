@@ -37,7 +37,7 @@ The options of `list/2` and `all/2`. All can be left out.
     per_page => pos_integer()
 }.
 
--define(FILTERS, [{object_type, any_text}, {proj_id, any_text}]).
+-define(FILTERS, [{object_type, text}, {proj_id, text}]).
 
 -doc "Returns the first page of the API keys, as `list/2` does.".
 -spec list(permitio:client()) ->

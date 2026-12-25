@@ -264,7 +264,10 @@ refuses_test_() ->
                 list(#{tenant => null}),
                 "list_role_assignments: tenant is not set. Leave it out"
             },
-            {list(#{role => [~"admin", ~" "]}), "list_role_assignments: role is blank"},
+            {
+                list(#{role => [~"admin", ~" "]}),
+                "list_role_assignments: role is blank. Give a value, or leave it out"
+            },
             {list(#{user => "ann"}), "list_role_assignments: user " ++ Text},
             {
                 list(#{include_total_count => 1}),

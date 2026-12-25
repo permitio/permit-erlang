@@ -475,7 +475,7 @@ refuses_test_() ->
             },
             {
                 list_requests(#{tenant => ~""}),
-                "list_elements_access_requests: tenant is blank"
+                "list_elements_access_requests: tenant is blank. Give a value, or leave it out"
             },
             {
                 fun(Client) ->
@@ -483,7 +483,8 @@ refuses_test_() ->
                         resource_instance => ~""
                     })
                 end,
-                "list_operation_approvals: resource_instance is blank"
+                "list_operation_approvals: resource_instance is blank. "
+                "Give a value, or leave it out"
             },
             {
                 fun(Client) ->

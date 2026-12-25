@@ -24,7 +24,7 @@ with `permitio:reveal/1`.
 -doc """
 The options of `list/2` and `all/2`. All can be left out.
 
-- `search`: only tenants whose key or name has this text. An empty text finds all.
+- `search`: only tenants whose key or name has this text.
 - `attributes`: only tenants that have all these values, such as `#{tier => ~"gold"}`. A value is a
   text, a number or a boolean. The API compares the text of the values, with the same case. So
   `true` also finds the text `~"true"`, and `10` does not find a value that was saved as `10.0`.
@@ -45,7 +45,7 @@ The options of `list/2` and `all/2`. All can be left out.
 The options of `list_tenant_users/3` and `all_tenant_users/3`. All can be left out.
 
 - `search`: only users whose key, email, first name or last name has this text, in upper or lower
-  case. An empty text finds all.
+  case.
 - `role`: only users who have this role in the tenant, as its key or ID. Roles on resource instances
   do not count. An empty text finds the users of the tenant who have no role at all, also none in
   another tenant or on a resource instance.
@@ -64,12 +64,12 @@ The options of `list_tenant_users/3` and `all_tenant_users/3`. All can be left o
 }.
 
 -define(FILTERS, [
-    {search, any_text},
+    {search, text},
     {attributes, attributes},
     {include_total_count, flag}
 ]).
 -define(USER_FILTERS, [
-    {search, any_text},
+    {search, text},
     {role, any_text},
     {include_resource_instance_roles, flag}
 ]).

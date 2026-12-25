@@ -57,7 +57,7 @@ The options of `list/3` and `all/3`. All can be left out.
     {resource, text},
     {resource_instance_id, text},
     {role, text},
-    {status, any_text}
+    {status, text}
 ]).
 
 -doc """

@@ -47,7 +47,7 @@ The options of `list/2` and `all/2`. All can be left out.
 -define(FILTERS, [
     {attributes, attributes},
     {include_total_count, flag},
-    {search, any_text}
+    {search, text}
 ]).
 
 -doc "Returns the first page of the roles, as `list/2` does.".

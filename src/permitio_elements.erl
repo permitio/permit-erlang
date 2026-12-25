@@ -91,13 +91,13 @@ The options of `list_operation_approvals/4`. All can be left out.
     {resource, text},
     {resource_instance_id, text},
     {role, text},
-    {status, any_text},
+    {status, text},
     {tenant, text}
 ]).
 -define(OPERATION_APPROVAL_FILTERS, [
     {resource, text},
     {resource_instance, text},
-    {status, any_text}
+    {status, text}
 ]).
 
 -doc """

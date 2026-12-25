@@ -41,14 +41,6 @@ lists_without_options_test() ->
         )
     end).
 
-an_empty_filter_is_sent_test() ->
-    permitio_fixture:run([sets([])], fun(Client, Stub) ->
-        Filters = #{search => ~"", type => ~""},
-        ?assertMatch({ok, _}, permitio_condition_sets:list(Client, Filters)),
-        Target = ~"/v2/schema/p/e/condition_sets?search=&type=&page=1",
-        ?assertEqual([{~"GET", Target, none}], permitio_fixture:sent(Stub))
-    end).
-
 all_reads_page_after_page_test() ->
     Plan = [sets([set(~"a")]), sets([set(~"b")]), sets([])],
     permitio_fixture:run(Plan, fun(Client, Stub) ->
@@ -185,6 +177,14 @@ refuses_test_() ->
             %% An atom is easy to write here.
             {list(#{type => userset}), "list_condition_sets: type " ++ Text},
             {list(#{search => null}), "list_condition_sets: search is not set. Leave it out"},
+            {
+                list(#{search => ~""}),
+                "list_condition_sets: search is blank. Give a value, or leave it out"
+            },
+            {
+                list(#{type => ~" "}),
+                "list_condition_sets: type is blank. Give a value, or leave it out"
+            },
             {
                 list(#{include_total_count => 1}),
                 "list_condition_sets: include_total_count must be true or false"

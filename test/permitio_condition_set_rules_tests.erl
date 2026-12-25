@@ -40,14 +40,6 @@ lists_without_options_test() ->
         )
     end).
 
-an_empty_filter_is_sent_test() ->
-    permitio_fixture:run([{reply, 200, []}], fun(Client, Stub) ->
-        Filters = #{user_set => ~"", permission => ~"", resource_set => ~""},
-        ?assertMatch({ok, _}, permitio_condition_set_rules:list(Client, Filters)),
-        Target = ~"/v2/facts/p/e/set_rules?user_set=&permission=&resource_set=&page=1",
-        ?assertEqual([{~"GET", Target, none}], permitio_fixture:sent(Stub))
-    end).
-
 all_reads_page_after_page_test() ->
     Plan = [{reply, 200, [rule(~"a")]}, {reply, 200, [rule(~"b")]}, {reply, 200, []}],
     permitio_fixture:run(Plan, fun(Client, Stub) ->
@@ -146,6 +138,18 @@ refuses_test_() ->
                 "list_set_permissions: resource_set is not set. Leave it out"
             },
             {list(#{permission => read}), "list_set_permissions: permission " ++ Text},
+            {
+                list(#{user_set => ~""}),
+                "list_set_permissions: user_set is blank. Give a value, or leave it out"
+            },
+            {
+                list(#{permission => ~" "}),
+                "list_set_permissions: permission is blank. Give a value, or leave it out"
+            },
+            {
+                list(#{resource_set => ~""}),
+                "list_set_permissions: resource_set is blank. Give a value, or leave it out"
+            },
             {
                 create(maps:remove(permission, rule())),
                 "assign_set_permissions: rule needs the field permission"
