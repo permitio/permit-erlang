@@ -246,6 +246,8 @@ refuses_what_is_no_client_test_() ->
             ~"my_permit",
             "my_permit",
             undefined,
+            null,
+            nil,
             {my_permit, node()},
             #{},
             permitio:with_timeout(undefined, 1),

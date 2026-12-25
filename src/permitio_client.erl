@@ -46,7 +46,9 @@ open({permitio_view, Client, Overrides}) ->
         {ok, Client, _} ?= open(Client),
         {ok, Client, Overrides}
     end;
-open(Client) when is_pid(Client), node(Client) =:= node(); is_atom(Client), Client =/= undefined ->
+open(Unset) when Unset =:= undefined; Unset =:= null; Unset =:= nil ->
+    {error, wrong};
+open(Client) when is_pid(Client), node(Client) =:= node(); is_atom(Client) ->
     {ok, Client, #{}};
 open(_) ->
     {error, wrong}.

@@ -389,6 +389,12 @@ logger(#{logger := _}) ->
 logger(_) ->
     none.
 
-name(#{name := Name}) when is_atom(Name), Name =/= undefined -> [Name];
-name(#{name := _}) -> refuse(name, ~"must be an atom");
-name(_) -> [].
+%% A lookup that found nothing gives one of these atoms, and it must not become a name.
+name(#{name := Unset}) when Unset =:= undefined; Unset =:= null; Unset =:= nil ->
+    refuse(name, ~"is not set. Leave it out");
+name(#{name := Name}) when is_atom(Name) ->
+    [Name];
+name(#{name := _}) ->
+    refuse(name, ~"must be an atom");
+name(_) ->
+    [].

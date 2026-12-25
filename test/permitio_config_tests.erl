@@ -548,7 +548,9 @@ refuses_other_options_test_() ->
         ?_assertEqual(Text, refused(Options))
      || {Options, Text} <- [
             {#{name => ~"permit"}, ~"the option name must be an atom"},
-            {#{name => undefined}, ~"the option name must be an atom"},
+            {#{name => undefined}, ~"the option name is not set. Leave it out"},
+            {#{name => null}, ~"the option name is not set. Leave it out"},
+            {#{name => nil}, ~"the option name is not set. Leave it out"},
             {
                 #{logger => fun logger:log/3},
                 Logger
