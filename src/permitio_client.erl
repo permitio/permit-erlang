@@ -27,8 +27,10 @@
     %% With the monitor of the process that uses it.
     busy = #{} :: #{pid() => {api | pdp, reference()}},
     scope = unknown :: unknown | {known, permitio:scope()},
-    lookup = none :: none | pid(),
-    waiting = [] :: [{gen_server:from(), Deadline :: integer()}]
+    %% With the monitor of the caller whose deadline it has.
+    lookup = none :: none | {pid(), reference()},
+    %% The callers that wait for the scope, by their monitors.
+    waiting = #{} :: #{reference() => {gen_server:from(), Deadline :: integer()}}
 }).
 
 %% A name, or none. The endpoints stay here, so that a call does not copy the list of the CAs.
@@ -108,8 +110,9 @@ handle_call({connection, Server, Deadline}, {Caller, _}, State) ->
     end;
 handle_call({scope, _}, _, #state{scope = {known, Scope}} = State) ->
     {reply, {ok, Scope}, State};
-handle_call({scope, Deadline}, From, #state{waiting = Waiting} = State) ->
-    {noreply, looking_up(0, State#state{waiting = [{From, Deadline} | Waiting]})};
+handle_call({scope, Deadline}, {Caller, _} = From, #state{waiting = Waiting} = State) ->
+    Monitor = monitor(process, Caller),
+    {noreply, looking_up(0, State#state{waiting = Waiting#{Monitor => {From, Deadline}}})};
 handle_call(_, _, State) ->
     {reply, {error, unknown_request}, State}.
 
@@ -130,7 +133,9 @@ handle_cast(_, State) ->
 handle_info({{caller_of, Connection}, _, process, _, _}, State) ->
     exit(Connection, kill),
     {noreply, State};
-handle_info({'EXIT', Lookup, Reason}, #state{lookup = Lookup} = State) ->
+handle_info({'DOWN', Monitor, process, _, _}, #state{waiting = Waiting} = State) ->
+    {noreply, caller_ended(Monitor, State#state{waiting = maps:remove(Monitor, Waiting)})};
+handle_info({'EXIT', Lookup, Reason}, #state{lookup = {Lookup, _}} = State) ->
     Answer =
         case Reason of
             {shutdown, {scope, Found}} -> Found;
@@ -145,7 +150,7 @@ handle_info(_, State) ->
 
 -spec terminate(term(), #state{}) -> ok.
 terminate(_, #state{idle = Idle, busy = Busy, lookup = Lookup}) ->
-    Linked = lists:append([maps:keys(Busy), [Lookup || is_pid(Lookup)] | maps:values(Idle)]),
+    Linked = lists:append([maps:keys(Busy), [Pid || {Pid, _} <- [Lookup]] | maps:values(Idle)]),
     lists:foreach(fun(Pid) -> exit(Pid, {shutdown, stopped}) end, Linked).
 
 -spec format_status(gen_server:format_status()) -> gen_server:format_status().
@@ -186,10 +191,18 @@ free(Connection, #state{busy = Busy} = State) ->
 %% One process asks for all callers, until the last deadline of those that wait now. Its answer is
 %% the reason of its end, so that there is exactly one.
 looking_up(Wait, #state{lookup = none, waiting = Waiting, settings = Settings} = State) ->
-    Deadline = lists:max([Last || {_, Last} <- Waiting]),
+    {Deadline, Last} = lists:max([{Ends, Monitor} || Monitor := {_, Ends} <- Waiting]),
     Lookup = proc_lib:spawn_link(?MODULE, look_up, [self(), Settings, Deadline, Wait]),
-    State#state{lookup = Lookup};
+    State#state{lookup = {Lookup, Last}};
 looking_up(_, State) ->
+    State.
+
+%% If the server does not answer, a lookup goes on until the deadline of its caller. Without that
+%% caller there is no reason to wait so long, so the others get a new lookup.
+caller_ended(Monitor, #state{lookup = {Lookup, Monitor}} = State) ->
+    exit(Lookup, kill),
+    look_up_again(0, {error, timeout}, State#state{lookup = none});
+caller_ended(_, State) ->
     State.
 
 -spec look_up(
@@ -219,17 +232,21 @@ looked_up({error, Error}, State) ->
 
 %% The others get the answer.
 look_up_again(Wait, Answer, #state{waiting = Waiting} = State) ->
-    HasTime = fun({_, Deadline}) -> left(Deadline) > Wait end,
-    {Patient, Others} = lists:partition(HasTime, Waiting),
+    Patient = maps:filter(fun(_, {_, Deadline}) -> left(Deadline) > Wait end, Waiting),
+    Others = maps:without(maps:keys(Patient), Waiting),
     Answered = answer(Answer, State#state{waiting = Others}),
-    case Patient of
-        [] -> Answered;
+    case maps:size(Patient) of
+        0 -> Answered;
         _ -> looking_up(Wait, Answered#state{waiting = Patient})
     end.
 
 answer(Answer, #state{waiting = Waiting} = State) ->
-    lists:foreach(fun({From, _}) -> gen_server:reply(From, Answer) end, Waiting),
-    State#state{waiting = []}.
+    Reply = fun(Monitor, {From, _}) ->
+        true = demonitor(Monitor, [flush]),
+        gen_server:reply(From, Answer)
+    end,
+    ok = maps:foreach(Reply, Waiting),
+    State#state{waiting = #{}}.
 
 left(Deadline) ->
     max(0, Deadline - erlang:monotonic_time(millisecond)).

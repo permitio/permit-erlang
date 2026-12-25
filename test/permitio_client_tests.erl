@@ -572,6 +572,57 @@ looks_up_again_for_a_caller_with_time_left_test() ->
         ?assertEqual(2, lookups(Stub))
     end).
 
+%% The server never answers the first lookup, which has the time limit of the killed caller.
+looks_up_again_after_its_caller_was_killed_test_() ->
+    [
+        {Title, fun() ->
+            Plan = [{stall, 5000}, {reply, 200, ?SCOPE}, reply()],
+            permitio_fixture:run(#{scope => unset}, Plan, fun(Client, Stub) ->
+                First = spawn(fun() -> get_user(permitio:with_timeout(Client, 3000)) end),
+                wait_until(fun() -> lookups(Stub) =:= 1 end),
+                Second = in_process(fun() ->
+                    timer:sleep(Pause),
+                    timed(fun() -> get_user(permitio:with_timeout(Client, Limit)) end)
+                end),
+                timer:sleep(100),
+                exit(First, kill),
+                [{Ms, Result}] = results([Second]),
+                ?assertMatch({ok, _}, Result),
+                ?assert(Ms < 1500, Ms),
+                ?assertEqual(2, lookups(Stub)),
+                ?assertEqual({monitors, []}, process_info(Client, monitors))
+            end)
+        end}
+     || {Title, Pause, Limit} <- [
+            {"for a caller that waits already", 0, 2000},
+            {"for a caller that waits already and has more time", 0, 9000},
+            {"for a later caller", 200, 2000}
+        ]
+    ].
+
+ends_a_lookup_that_nobody_waits_for_test() ->
+    permitio_fixture:run(#{scope => unset}, fun(_) -> {stall, 5000} end, fun(Client, Stub) ->
+        Callers = [spawn(fun() -> get_user(Client) end) || _ <- lists:seq(1, 20)],
+        wait_until(fun() -> lookups(Stub) =:= 1 end),
+        timer:sleep(100),
+        [exit(Caller, kill) || Caller <- Callers],
+        wait_until(fun() -> labelled(Client, permitio_scope_lookup) =:= [] end),
+        wait_until(fun() -> permitio_stub:open_connections(Stub) =:= 0 end),
+        ?assertEqual({monitors, []}, process_info(Client, monitors))
+    end).
+
+keeps_the_lookup_if_another_caller_was_killed_test() ->
+    Plan = [[{stall, 300}, {reply, 200, ?SCOPE}], reply()],
+    permitio_fixture:run(#{scope => unset}, Plan, fun(Client, Stub) ->
+        First = in_process(fun() -> get_user(Client) end),
+        wait_until(fun() -> lookups(Stub) =:= 1 end),
+        Others = [spawn(fun() -> get_user(Client) end) || _ <- lists:seq(1, 20)],
+        timer:sleep(100),
+        [exit(Other, kill) || Other <- Others],
+        ?assertMatch([{ok, _}], results([First])),
+        ?assertEqual(1, lookups(Stub))
+    end).
+
 %% The first caller has no time for the next attempt, and the second one has. The time of the second
 %% one shows that the wait of the server counts for the new lookup too.
 sends_a_failed_lookup_again_for_a_caller_with_time_left_test_() ->
