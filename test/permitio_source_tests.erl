@@ -10,7 +10,7 @@
 %% logger of the user. They drop the reason and the stack trace, because both can hold the request.
 -define(CATCH_ALL, [
     "permitio_call:report/3",
-    "permitio_client:look_up/3",
+    "permitio_client:look_up/4",
     "permitio_http:init/1",
     "permitio_http:safely/1"
 ]).

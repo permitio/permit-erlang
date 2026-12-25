@@ -577,6 +577,79 @@ looks_up_again_for_a_caller_with_time_left_test() ->
         ?assertEqual(2, lookups(Stub))
     end).
 
+%% The first caller has no time for the next attempt, and the second one has. The time of the second
+%% one shows that the wait of the server counts for the new lookup too.
+sends_a_failed_lookup_again_for_a_caller_with_time_left_test_() ->
+    [
+        {Title, fun() ->
+            Options = #{scope => unset, max_retries => 1},
+            Plan = [Failure, {reply, 200, ?SCOPE}, reply()],
+            permitio_fixture:run(Options, Plan, fun(Client, Stub) ->
+                [First, {Ms, Second}] = two_callers(Client, Stub),
+                ?assertMatch({_, {error, #{kind := Kind}}}, First),
+                ?assertMatch({ok, _}, Second),
+                ?assert(Ms >= 1000 andalso Ms < 2000, Ms),
+                ?assertEqual(2, lookups(Stub))
+            end)
+        end}
+     || {Title, Failure, Kind} <- [
+            {"status 503", late({reply, 503, [{~"Retry-After", ~"1"}], ~""}), server},
+            {"status 429", late({reply, 429, [{~"Retry-After", ~"1"}], ~""}), rate_limited}
+        ]
+    ].
+
+%% The wait before the next attempt is random. In most runs it is too long for the first caller, and
+%% in all of them the second one has the time for it.
+sends_a_lost_lookup_again_for_a_caller_with_time_left_test() ->
+    Lookups = counters:new(1, []),
+    Plan = fun
+        (#{target := ?SCOPE_PATH}) ->
+            ok = counters:add(Lookups, 1, 1),
+            case counters:get(Lookups, 1) of
+                1 -> [{stall, 380}, drop];
+                _ -> {reply, 200, ?SCOPE}
+            end;
+        (_) ->
+            reply()
+    end,
+    permitio_fixture:run(#{scope => unset, max_retries => 1}, Plan, fun(Client, Stub) ->
+        [_, {_, Second}] = two_callers(Client, Stub),
+        ?assertMatch({ok, _}, Second),
+        ?assertEqual(2, lookups(Stub))
+    end).
+
+a_final_failure_of_the_lookup_is_for_all_callers_test_() ->
+    [
+        {Title, fun() ->
+            Options = #{scope => unset, max_retries => Retries},
+            permitio_fixture:run(Options, [late(Failure)], fun(Client, Stub) ->
+                [{_, First}, {_, Second}] = two_callers(Client, Stub),
+                ?assertMatch({error, #{kind := Kind}}, First),
+                ?assertEqual(First, Second),
+                ?assertEqual(1, lookups(Stub))
+            end)
+        end}
+     || {Title, Retries, Failure, Kind} <- [
+            {"a wrong key", 3, {reply, 401, #{}}, unauthorized},
+            {"no repeats left", 0, {reply, 503, [{~"Retry-After", ~"1"}], ~""}, server},
+            {"a wait that is too long", 3, {reply, 503, [{~"Retry-After", ~"61"}], ~""}, server}
+        ]
+    ].
+
+%% The first one has 400 ms and starts the lookup. The second one has 5 s and waits for it.
+two_callers(Client, Stub) ->
+    Call = fun(Timeout) ->
+        in_process(fun() ->
+            timed(fun() -> get_user(permitio:with_timeout(Client, Timeout)) end)
+        end)
+    end,
+    First = Call(400),
+    wait_until(fun() -> lookups(Stub) =:= 1 end),
+    results([First, Call(5000)]).
+
+late(Action) ->
+    [{stall, 200}, Action].
+
 a_lookup_and_its_call_have_one_time_limit_test() ->
     Plan = [[{stall, 300}, {reply, 200, ?SCOPE}], {stall, 5000}],
     permitio_fixture:run(#{scope => unset, timeout => 400}, Plan, fun(Client, _) ->

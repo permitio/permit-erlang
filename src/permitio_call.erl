@@ -56,7 +56,12 @@
 %% Returns `ok` for a request without `reply`.
 -spec run(permitio:client(), request()) -> ok | {ok, term()} | {error, permitio:error()}.
 run(Client, #{operation := Operation} = Request) ->
-    start(Client, Operation, fun(Start) -> attempt(prepare(Request, Start), ?FIRST_ATTEMPT) end).
+    start(Client, Operation, fun(Start) ->
+        case attempt(prepare(Request, Start), ?FIRST_ATTEMPT) of
+            {late, _, Error} -> {error, Error};
+            Result -> Result
+        end
+    end).
 
 %% One page. `reply` is the type of an item, or a function that reads one.
 -spec page(permitio:client(), request()) ->
@@ -132,9 +137,12 @@ with_deadline(Client, #{operation := Operation, server := Kind}) ->
         {ok, permitio_client:with(Client, #{deadline => ends(Kind, 0, Start)})}
     end).
 
-%% Called by the process that the client starts for the lookup.
+%% Called by the process that the client starts for the lookup. `late`: another attempt can help,
+%% but this deadline comes before the end of the wait for it.
 -spec look_up_scope(pid(), permitio_config:settings(), Deadline :: integer()) ->
-    {ok, permitio:scope()} | {error, timeout | permitio:error()}.
+    {ok, permitio:scope()}
+    | {error, timeout | permitio:error()}
+    | {late, WaitMs :: non_neg_integer(), permitio:error()}.
 look_up_scope(Client, Settings, Deadline) ->
     Started = now_ms(),
     Request = #{
@@ -517,6 +525,9 @@ answered(Answer, Begin, Call, #{attempt := Attempt} = State) ->
                 {again, Wait, Next} ->
                     timer:sleep(Wait),
                     attempt(Call, Next);
+                {late, Wait} ->
+                    {error, Error} = failed(Answer, Call, State),
+                    {late, Wait, Error};
                 stop ->
                     failed(Answer, Call, State)
             end

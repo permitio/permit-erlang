@@ -130,9 +130,24 @@ does_not_wait_until_the_time_limit_test_() ->
         ?_assertEqual(
             Expected, decision(next(if_refused, Answer, first(), #{deadline => Deadline}))
         )
-     || {Left, Expected} <- [{5000, stop}, {60000, again}],
+     || {Left, Expected} <- [{5000, {late, 5000}}, {60000, again}],
         Deadline <- [erlang:monotonic_time(millisecond) + Left],
         Answer <- [{ok, #{status => 429, headers => #{~"retry-after" => ~"5"}, body => ~""}}]
+    ].
+
+only_a_failure_that_may_be_sent_again_can_be_late_test_() ->
+    [
+        {lists:flatten(io_lib:format("~p after ~p", [Rule, Failure])), fun() ->
+            Limits = #{deadline => erlang:monotonic_time(millisecond), max_backoff => 0},
+            ?assertEqual(Expected, next(Rule, Failure, first(), Limits))
+        end}
+     || {Rule, Failure, Expected} <- [
+            {if_failed, status(503), {late, 0}},
+            {if_failed, {error, {sent, closed}}, {late, 0}},
+            {if_refused, status(503), stop},
+            {if_failed, status(401), stop},
+            {if_failed, {error, timeout}, stop}
+        ]
     ].
 
 %%% The header Retry-After
@@ -171,8 +186,8 @@ reads_the_wait_of_a_header_test_() ->
         ]
     ].
 
-decision(stop) -> stop;
-decision({again, _, _}) -> again.
+decision({again, _, _}) -> again;
+decision(Other) -> Other.
 
 next(Rule, Result, State) ->
     next(Rule, Result, State, #{}).

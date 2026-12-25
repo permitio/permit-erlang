@@ -28,17 +28,24 @@
 -define(EPOCH, 62167219200).
 
 %% Takes the state of the attempt that gave this result, and returns the state of the next one.
+%% `late`: it could be sent again, but the time is over before the wait is.
 -spec next(rule(), result(), state(), limits()) ->
-    {again, WaitMs :: non_neg_integer(), state()} | stop.
+    {again, WaitMs :: non_neg_integer(), state()} | {late, WaitMs :: non_neg_integer()} | stop.
 next(Rule, Result, #{attempt := Attempt, unclear := Unclear}, Limits) ->
     #{max_retries := MaxRetries, max_backoff := MaxBackoff, deadline := Deadline} = Limits,
     maybe
         true ?= Attempt =< MaxRetries andalso may_resend(Rule, Result, Unclear),
-        Wait = wait(Result, Attempt, MaxBackoff),
-        true ?= Wait < Deadline - erlang:monotonic_time(millisecond),
-        {again, Wait, #{attempt => Attempt + 1, unclear => Unclear orelse is_unclear(Result)}}
+        {ok, Wait} ?= wait(Result, Attempt, MaxBackoff),
+        case Wait < Deadline - erlang:monotonic_time(millisecond) of
+            true ->
+                Next = #{attempt => Attempt + 1, unclear => Unclear orelse is_unclear(Result)},
+                {again, Wait, Next};
+            false ->
+                {late, Wait}
+        end
     else
-        false -> stop
+        false -> stop;
+        too_long -> stop
     end.
 
 may_resend(never, _, _) ->
@@ -60,15 +67,14 @@ is_unclear({ok, #{status := Status}}) -> Status >= 500;
 is_unclear({error, {sent, _}}) -> true;
 is_unclear({error, _}) -> false.
 
-%% A wait that the server asks for and that is too long is `infinity`, which is over any deadline.
 wait({ok, #{headers := #{~"retry-after" := Header}}}, Attempt, MaxBackoff) ->
     case retry_after(Header, erlang:system_time(second)) of
-        none -> backoff(Attempt, MaxBackoff);
-        Wait when Wait =< ?MAX_RETRY_AFTER -> Wait;
-        _ -> infinity
+        none -> {ok, backoff(Attempt, MaxBackoff)};
+        Wait when Wait =< ?MAX_RETRY_AFTER -> {ok, Wait};
+        _ -> too_long
     end;
 wait(_, Attempt, MaxBackoff) ->
-    backoff(Attempt, MaxBackoff).
+    {ok, backoff(Attempt, MaxBackoff)}.
 
 %% Random from 0, so that many clients don't come back at the same time.
 backoff(Attempt, MaxBackoff) ->

@@ -6,7 +6,7 @@
 -export([start_link/3, open/1, with/2]).
 -export([settings/2, connection/3, give_back/2, scope/2]).
 -export([init/1, handle_call/3, handle_cast/2, handle_info/2, terminate/2, format_status/1]).
--export([look_up/3]).
+-export([look_up/4]).
 -export_type([view/0, overrides/0]).
 
 %% What a view changes. The next call checks it.
@@ -109,7 +109,7 @@ handle_call({connection, Server, Deadline}, {Caller, _}, State) ->
 handle_call({scope, _}, _, #state{scope = {known, Scope}} = State) ->
     {reply, {ok, Scope}, State};
 handle_call({scope, Deadline}, From, #state{waiting = Waiting} = State) ->
-    {noreply, looking_up(State#state{waiting = [{From, Deadline} | Waiting]})};
+    {noreply, looking_up(0, State#state{waiting = [{From, Deadline} | Waiting]})};
 handle_call(_, _, State) ->
     {reply, {error, unknown_request}, State}.
 
@@ -185,19 +185,22 @@ free(Connection, #state{busy = Busy} = State) ->
 
 %% One process asks for all callers, until the last deadline of those that wait now. Its answer is
 %% the reason of its end, so that there is exactly one.
-looking_up(#state{lookup = none, waiting = Waiting, settings = Settings} = State) ->
+looking_up(Wait, #state{lookup = none, waiting = Waiting, settings = Settings} = State) ->
     Deadline = lists:max([Last || {_, Last} <- Waiting]),
-    Lookup = proc_lib:spawn_link(?MODULE, look_up, [self(), Settings, Deadline]),
+    Lookup = proc_lib:spawn_link(?MODULE, look_up, [self(), Settings, Deadline, Wait]),
     State#state{lookup = Lookup};
-looking_up(State) ->
+looking_up(_, State) ->
     State.
 
--spec look_up(Client :: pid(), permitio_config:settings(), Deadline :: integer()) -> no_return().
-look_up(Client, Settings, Deadline) ->
+-spec look_up(
+    Client :: pid(), permitio_config:settings(), Deadline :: integer(), WaitMs :: non_neg_integer()
+) -> no_return().
+look_up(Client, Settings, Deadline, Wait) ->
     _ = process_flag(sensitive, true),
     ok = proc_lib:set_label(permitio_scope_lookup),
     Answer =
         try
+            timer:sleep(Wait),
             permitio_call:look_up_scope(Client, Settings, Deadline)
         catch
             _:_ -> {error, lost}
@@ -207,13 +210,22 @@ look_up(Client, Settings, Deadline) ->
 %% A failure is not kept. Only a lookup without time left starts again, for those that have time.
 looked_up({ok, Scope}, State) ->
     answer({ok, Scope}, State#state{scope = {known, Scope}});
-looked_up({error, timeout}, #state{waiting = Waiting} = State) ->
-    case [Waiter || {_, Deadline} = Waiter <- Waiting, left(Deadline) > 0] of
-        [] -> State#state{waiting = []};
-        Others -> looking_up(State#state{waiting = Others})
-    end;
+looked_up({error, timeout}, State) ->
+    look_up_again(0, {error, timeout}, State);
+looked_up({late, Wait, Error}, State) ->
+    look_up_again(Wait, {error, Error}, State);
 looked_up({error, Error}, State) ->
     answer({error, Error}, State).
+
+%% The others get the answer.
+look_up_again(Wait, Answer, #state{waiting = Waiting} = State) ->
+    HasTime = fun({_, Deadline}) -> left(Deadline) > Wait end,
+    {Patient, Others} = lists:partition(HasTime, Waiting),
+    Answered = answer(Answer, State#state{waiting = Others}),
+    case Patient of
+        [] -> Answered;
+        _ -> looking_up(Wait, Answered#state{waiting = Patient})
+    end.
 
 answer(Answer, #state{waiting = Waiting} = State) ->
     lists:foreach(fun({From, _}) -> gen_server:reply(From, Answer) end, Waiting),
