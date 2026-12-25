@@ -3,7 +3,7 @@
 %% Cleans texts that come from a reply or from the system before a caller sees them. It finds a
 %% secret as it is, as in JSON and as in a URL, and no copy that was changed in another way.
 
--export([text/2, json/2, key/1]).
+-export([text/2, json/2, key/1, valid/1]).
 -export_type([secret/0, secrets/0]).
 
 %% Of `Bearer x`, the `x` alone is replaced too, but not if the text is `whole`.
@@ -60,6 +60,8 @@ after_characters(<<_/utf8, Rest/binary>>, Count) when Count > 0 ->
 after_characters(Rest, _) ->
     Rest.
 
+%% With U+FFFD in place of each byte that is no UTF-8.
+-spec valid(binary()) -> binary().
 valid(Text) ->
     valid(Text, <<>>).
 

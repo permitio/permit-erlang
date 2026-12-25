@@ -74,6 +74,28 @@ reads_the_error_of_the_api_test() ->
         reply(api(), 404, Body)
     ).
 
+a_byte_that_is_no_text_spoils_only_itself_test() ->
+    Body = <<
+        ~B({"id": "req-1", "error_code": "CONFLICT", "message": "the name a)/binary,
+        255,
+        ~B(b", "additional_info": {"name": ")/binary,
+        16#E2,
+        ~B("}})/binary
+    >>,
+    ?assertEqual(
+        #{
+            kind => conflict,
+            operation => ~"get_user",
+            status => 409,
+            code => ~"CONFLICT",
+            detail => ~"the name a\x{FFFD}b",
+            request_id => ~"req-1",
+            additional_info => #{~"name" => ~"\x{FFFD}"},
+            message => ~"get_user: status 409 CONFLICT: the name a\x{FFFD}b (request req-1)"
+        },
+        reply(api(), 409, Body)
+    ).
+
 lists_the_fields_that_failed_validation_test() ->
     Body =
         ~"""
@@ -485,6 +507,8 @@ knows_the_answer_for_an_object_that_is_not_there_test_() ->
         {Title, ?_assertEqual(Expected, permitio_error:is_gone(response(Status, #{}, Body)))}
      || {Title, Status, Body, Expected} <- [
             {"code", 404, ~B({"error_code": "NOT_FOUND"}), true},
+            {"code next to a byte that is no text", 404,
+                <<~B({"error_code": "NOT_FOUND", "message": ")/binary, 255, ~B("})/binary>>, true},
             {"no tenant member", 404, ~B({"detail": "No such user found under tenant acme"}), true},
             {"other code", 404,
                 ~B({"error_code": "X", "message": "No such user found under tenant acme"}), false},

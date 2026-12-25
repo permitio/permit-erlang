@@ -290,10 +290,10 @@ is_gone(_) ->
     false.
 
 %% A body that is no JSON object, such as an HTML page of a proxy, says nothing. So does a known
-%% field of another type.
+%% field of another type. A byte that is no UTF-8 is replaced, so that it does not lose the rest.
 -spec body(binary()) -> body().
 body(Text) ->
-    case permitio_json:decode(Text) of
+    case permitio_json:decode(permitio_redact:valid(Text)) of
         {ok, #{} = Json} ->
             {Detail, Failed} = inner(maps:get(~"detail", Json, null)),
             Info = maps:get(~"additional_info", Json, null),
