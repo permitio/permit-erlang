@@ -61,6 +61,8 @@ that is not cleaned, and use synthetic users in tests.
 - `bash tools/docs.sh` builds the pages of `permitio.hexdocs.pm` in `doc`. It fails if ExDoc warns.
   A page can link a file of the repository only by its whole address on GitHub, unless the file is
   a page itself. `rebar.config` lists the pages.
+- Leave an empty line between a `-type` and a comment below it. EDoc, which ExDoc runs first, takes
+  such a comment as the text of that type and cannot read a backtick in it.
 - `rebar.config` also applies when the package is compiled in the project of a user. An option for
   our builds only belongs into the profile `test` or `strict`.
 
