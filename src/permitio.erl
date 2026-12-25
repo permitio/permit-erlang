@@ -84,7 +84,9 @@ The options of `start_link/1` and `child_spec/1`. All can be left out.
   each resource must name its tenant.
 - `context`: goes with every check. The context of a check is merged into it and wins.
 - `facts_via_pdp`: sends the calls for users, tenants, role assignments, resource instances and
-  relationship tuples through the PDP. Only the PDP container serves them. Default: `false`.
+  relationship tuples through the PDP. Only the PDP container serves them. A container before
+  version 0.9.17 uses only the last value of a filter with several values, such as `user` of
+  `permitio_role_assignments:list/2`. Default: `false`.
 - `wait_for_sync`: with `facts_via_pdp`, how long the PDP waits until it has a change. Default: the
   PDP decides.
 - `ca_file`: a PEM file with the certificates of the authorities to trust, in place of those of the
@@ -125,6 +127,9 @@ How many milliseconds the PDP waits until it has a change, and what it does when
 
 With `fail` the call then returns an error, although the change was made. With `ignore` it succeeds.
 Without either, the PDP decides.
+
+Keep the wait well below 60 seconds. After that time, the PDP by default ends the call with status
+502, even if the change was made.
 """.
 -type sync_wait() :: non_neg_integer() | {non_neg_integer(), ignore | fail}.
 
