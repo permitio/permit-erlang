@@ -48,6 +48,29 @@ knows_no_other_request_test_() ->
         ]
     ].
 
+%% Such code would hide a mistake in the call.
+finds_an_error_that_the_code_handles_test_() ->
+    [
+        {Title, fun() ->
+            permitio_fixture:run(Plan, fun(Client, _) ->
+                Code = fun() ->
+                    case permitio:check(Client, ~"alice", ~"read", Resource) of
+                        {ok, IsAllowed} -> IsAllowed;
+                        {error, #{}} -> false
+                    end
+                end,
+                ?assertError({errors_of_the_sdk, 1}, permitio_replies:without_errors(Code))
+            end)
+        end}
+     || {Title, Plan, Resource} <- [
+            {"a refused call", [], #{typ => ~"document"}},
+            {"a reply with an error", [{reply, 403, #{}}], ~"document"}
+        ]
+    ].
+
+gives_the_result_of_code_without_an_error_test() ->
+    ?assertEqual(done, permitio_replies:without_errors(fun() -> done end)).
+
 cases() ->
     lists:append([
         begin

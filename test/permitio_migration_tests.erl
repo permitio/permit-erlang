@@ -71,8 +71,9 @@ run({_, _, Code} = Block) ->
                     {ok, {_, [#{start := {Started, Function, Arguments}}]}} = Module:init([]),
                     ?assertMatch({ok, _}, apply(Started, Function, Arguments));
                 false ->
-                    Result = apply(Module, run, [value(Name) || Name <- Needs]),
-                    ?assertNotMatch({error, _}, Result)
+                    permitio_replies:without_errors(fun() ->
+                        apply(Module, run, [value(Name) || Name <- Needs])
+                    end)
             end
         end)
     end).

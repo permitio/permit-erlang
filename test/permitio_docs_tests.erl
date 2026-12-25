@@ -28,7 +28,9 @@ run({Info, Line, Code}) ->
                     {ok, _} = permitio:start_link(#{name => my_permit})
                  || not has(Code, ~"name => my_permit")
                 ],
-                call(Module, Module:module_info(exports), Needs)
+                permitio_replies:without_errors(fun() ->
+                    call(Module, Module:module_info(exports), Needs)
+                end)
             end)
         end)
     end).

@@ -3,7 +3,25 @@
 %% Answers every request that the SDK can send with the reply of a wire case, so that the examples
 %% and the code in the docs can run. Every permission check is allowed.
 
--export([plan/0]).
+-export([plan/0, without_errors/1]).
+
+%% Runs code of the docs or an example. With this plan every call can succeed, so an error of the
+%% SDK is a mistake in the code. The code can handle the error, so its result does not show it.
+-spec without_errors(fun(() -> Result)) -> Result.
+without_errors(Code) ->
+    {module, _} = code:ensure_loaded(permitio_error),
+    %% Every error map is made here.
+    New = {permitio_error, new, 3},
+    1 = erlang:trace_pattern(New, true, [call_count]),
+    try
+        Result = Code(),
+        case erlang:trace_info(New, call_count) of
+            {call_count, 0} -> Result;
+            {call_count, Count} -> error({errors_of_the_sdk, Count})
+        end
+    after
+        1 = erlang:trace_pattern(New, false, [call_count])
+    end.
 
 %% A plan for `permitio_stub:plan/2` and `permitio_fixture:run/2`.
 -spec plan() -> fun((permitio_stub:request()) -> permitio_stub:step()).

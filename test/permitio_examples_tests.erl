@@ -12,7 +12,9 @@ examples_run_test_() ->
         {File,
             {timeout, 30, fun() ->
                 Module = list_to_atom(filename:basename(File, ".erl")),
-                permitio_fixture:run(Plan, fun(Client, _) -> Module:run(Client) end)
+                permitio_fixture:run(Plan, fun(Client, _) ->
+                    permitio_replies:without_errors(fun() -> Module:run(Client) end)
+                end)
             end}}
      || File <- filelib:wildcard("examples/*.erl")
     ].
