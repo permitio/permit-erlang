@@ -83,8 +83,8 @@ The options of `start_link/1` and `child_spec/1`. All can be left out.
 - `default_tenant`: the tenant of a resource that names none. Default: `~"default"`. With `none`,
   each resource must name its tenant.
 - `context`: goes with every check. The context of a check is merged into it and wins.
-- `facts_via_pdp`: sends changes of users, tenants, role assignments and resource instances through
-  the PDP. Only the PDP container serves them. Default: `false`.
+- `facts_via_pdp`: sends the calls for users, tenants, role assignments, resource instances and
+  relationship tuples through the PDP. Only the PDP container serves them. Default: `false`.
 - `wait_for_sync`: with `facts_via_pdp`, how long the PDP waits until it has a change. Default: the
   PDP decides.
 - `ca_file`: a PEM file with the certificates of the authorities to trust, in place of those of the
@@ -462,8 +462,14 @@ View = permitio:wait_for_sync(my_permit, {5000, fail}),
 {ok, _} = permitio_users:create(View, #{key => ~"alice"}).
 ```
 
-The client needs the option `facts_via_pdp`. The wait is added to the time limit of the call. A call
-that the PDP cannot wait for is refused.
+The client needs the option `facts_via_pdp`. The wait is added to the time limit of the call.
+
+The docs of a function say if its change can wait. The view refuses the other calls for users,
+tenants, role assignments, resource instances and relationship tuples.
+
+All other calls work as without the view and do not wait, such as `check/4`,
+`permitio_users:get_assigned_roles/2` and all calls for groups and user invites. After a change of a
+group, the next check can still use the old data.
 """.
 -spec wait_for_sync(client(), sync_wait()) -> client().
 wait_for_sync(Client, Wait) ->

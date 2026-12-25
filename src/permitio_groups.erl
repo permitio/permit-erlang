@@ -34,6 +34,9 @@ another operation.
 The API reads a key in the form of a UUID as an ID. If the key of a group has that form, put
 `group:` in front of it too. Otherwise the API does not find the group, and the list of its users is
 empty. Only a `t:permitio_models:group_assignment/0` always takes the key alone.
+
+These functions always ask the Permit API, also if the option `facts_via_pdp` of the client is set.
+They cannot wait for the PDP, so the next check can still use the old data.
 """.
 
 -export([list/1, list/2, all/1, all/2, get/2, create/2, delete/2]).

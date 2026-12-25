@@ -125,6 +125,28 @@ assign_and_remove_a_user_test() ->
         )
     end).
 
+%% The PDP container does not serve groups. A view that waits for the PDP can use them, and no
+%% change of a group waits.
+always_asks_the_api_test() ->
+    Scope = #{organization_id => ~"o", project_id => ~"p", environment_id => ~"e"},
+    Options = #{facts_via_pdp => true, scope => unset},
+    Plan = [{reply, 200, Scope}, {reply, 200, with_members(~"a")}, {reply, 204, [], ~""}],
+    permitio_fixture:run(Options, Plan, fun(Client, Stub) ->
+        View = permitio:wait_for_sync(Client, {5000, fail}),
+        Assignment = #{tenant => ~"acme"},
+        {ok, _} = permitio_groups:assign_user_to_group(View, ~"ann", ~"a", Assignment),
+        ok = permitio_groups:remove_user_from_group(View, ~"ann", ~"a", Assignment),
+        ?assertMatch(
+            [
+                _,
+                {~"PUT", ~"/v2/schema/p/e/groups/a/users/ann", _},
+                {~"DELETE", ~"/v2/schema/p/e/groups/a/users/ann", _}
+            ],
+            permitio_fixture:sent(Stub)
+        ),
+        ?assertEqual([none, none, none], permitio_fixture:header(Stub, ~"x-wait-timeout"))
+    end).
+
 assign_and_remove_a_role_test() ->
     Plan = [{reply, 200, with_members(~"a|b")}, {reply, 204, [], ~""}],
     permitio_fixture:run(Plan, fun(Client, Stub) ->

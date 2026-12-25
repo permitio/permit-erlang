@@ -198,8 +198,9 @@ container, where the scope does not apply. Write the route of the API in both ca
 has a `container_path` in `ir.json` if the container serves it.
 
 If `waits_for_sync` is true, add `waits => true`, and say in the docs that the call can wait. A view
-of `permitio:wait_for_sync/2` refuses every other call, and every call of a client without
-`facts_via_pdp`. The wait is added to the time limit of the call. Do not add it yourself.
+of `permitio:wait_for_sync/2` refuses every other call with `server => facts`, and all of them if
+the client is without `facts_via_pdp`. It changes nothing for a call without `server => facts`,
+which does not wait. The wait is added to the time limit of the call. Do not add it yourself.
 
 ## When to send again
 
