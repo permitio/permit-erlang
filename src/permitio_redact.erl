@@ -72,11 +72,20 @@ forms(Secrets) ->
     lists:usort([
         Form
      || Secret <- Secrets,
-        Opened <- [Secret()],
+        Whole <- [Secret()],
+        Opened <- [Whole | after_scheme(Whole)],
         Shown <- [string:trim(one_line(Opened))],
         Shown =/= ~"",
         Form <- [Shown, in_json(Opened), uri_string:quote(Opened)]
     ]).
+
+%% The server can repeat only the `x` of `Bearer x`.
+after_scheme(Secret) ->
+    Pattern = ~"(?is)^\\s*(?:bearer|basic|token)\\s(.*)",
+    case re:run(Secret, Pattern, [unicode, {capture, all_but_first, binary}]) of
+        {match, [Rest]} -> [string:trim(Rest)];
+        nomatch -> []
+    end.
 
 in_json(Text) ->
     Quoted = iolist_to_binary(permitio_json:encode(Text)),

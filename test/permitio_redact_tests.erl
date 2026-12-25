@@ -57,6 +57,21 @@ finds_a_secret_in_each_of_its_forms_test_() ->
         ]
     ].
 
+finds_a_secret_without_its_scheme_test_() ->
+    [
+        {Title, ?_assertEqual(Clean, permitio_redact:text(Text, hidden([Secret])))}
+     || {Title, Secret, Text, Clean} <- [
+            {"bearer", ~"Bearer pw7", ~"a pw7 b", ~"a [REDACTED] b"},
+            {"with its scheme", ~"Bearer pw7", ~"a Bearer pw7 b", ~"a [REDACTED] b"},
+            {"small letters", ~"basic cHc3", ~"a cHc3 b", ~"a [REDACTED] b"},
+            {"spaces", ~" TOKEN \t pw 7\n", ~"a pw 7 b", ~"a [REDACTED] b"},
+            {"in a URL", ~"Bearer p/w", ~"a p%2Fw b", ~"a [REDACTED] b"},
+            {"no scheme", ~"other pw7", ~"a pw7 b", ~"a pw7 b"},
+            {"longer word", ~"bearers pw7", ~"a pw7 b", ~"a pw7 b"},
+            {"nothing after it", ~"Bearer ", ~"a b", ~"a b"}
+        ]
+    ].
+
 takes_the_longest_of_the_secrets_test() ->
     Secrets = hidden([~"pass", ~"pass word", ~"pass word 2"]),
     ?assertEqual(~"a [REDACTED] b", permitio_redact:text(~"a pass word 2 b", Secrets)).
