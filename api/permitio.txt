@@ -14,10 +14,10 @@
             message := binary(),
             status => 100..999,
             code => binary(),
-            detail => binary(),
+            detail => binary() | hidden(binary()),
             request_id => binary(),
-            fields => [error_field()],
-            additional_info => json(),
+            fields => [error_field()] | hidden([error_field()]),
+            additional_info => json() | hidden(json()),
             retry_after => non_neg_integer()}.
 -type error_field() :: #{location := binary(), message := binary(), type => binary()}.
 -type error_kind() ::

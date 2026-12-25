@@ -159,6 +159,9 @@ only if the server sent them: `status` of the reply, `code` such as `~"DUPLICATE
 `request_id` for the support of Permit.io, `fields` that the API refused, `additional_info`, and
 `retry_after` in milliseconds with the kind `rate_limited`.
 
+`detail`, `fields` and `additional_info` are what the server wrote. They are hidden values only for
+the status 400 of `permitio_user_invites:approve/3`, where they can have personal data.
+
 No field holds the API key. A minor version can add fields.
 """.
 -type error() :: #{
@@ -167,10 +170,10 @@ No field holds the API key. A minor version can add fields.
     message := binary(),
     status => 100..999,
     code => binary(),
-    detail => binary(),
+    detail => binary() | hidden(binary()),
     request_id => binary(),
-    fields => [error_field()],
-    additional_info => json(),
+    fields => [error_field()] | hidden([error_field()]),
+    additional_info => json() | hidden(json()),
     retry_after => non_neg_integer()
 }.
 

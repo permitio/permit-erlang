@@ -39,6 +39,7 @@
     %% The PDP can hold its answer until it has the change.
     waits => true,
     container_only => true,
+    private_reply => permitio_error:private_reply(),
     %% A credential in place of the API key.
     token => term(),
     headers => fun((permitio_json:json()) -> [{binary(), binary()}]),
@@ -268,7 +269,10 @@ prepare(Request, #{settings := Settings, view := View} = Start) ->
     Headers = lists:append([
         headers(Verb, Server, Body), maps:get(headers, Route), own_headers(Request, Json)
     ]),
-    #{secrets := KeySecrets} = Context = context(Operation, Kind, Limit, Settings),
+    #{secrets := KeySecrets} =
+        Context = maps:merge(
+            context(Operation, Kind, Limit, Settings), maps:with([private_reply], Request)
+        ),
     Call = Start#{
         deadline => Deadline,
         server => Kind,

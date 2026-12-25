@@ -3,7 +3,7 @@
 %% Builds every error map. No text in it holds a credential.
 
 -export([new/3, from_reply/2, from_failure/2, unexpected/3, is_gone/1]).
--export_type([context/0, failure/0]).
+-export_type([context/0, failure/0, private_reply/0]).
 
 %% What an error says about the call.
 -type context() :: #{
@@ -12,8 +12,12 @@
     %% The time limit of the call in milliseconds.
     limit := pos_integer(),
     secrets := permitio_redact:secrets(),
-    container_only := boolean()
+    container_only := boolean(),
+    private_reply => private_reply()
 }.
+%% The texts of a reply with this status can have personal data that the caller did not send. The
+%% hint stands in the message in their place.
+-type private_reply() :: {Status :: 400..599, Hint :: binary()}.
 %% Why there is no reply that can be used. The atoms are those of permitio_http and of the sockets.
 -type failure() ::
     timeout
@@ -66,19 +70,30 @@ from_reply(Context, #{status := Status, headers := Headers, body := Text}) ->
         additional_info => permitio_redact:json(Info, Secrets),
         retry_after => retry_after(Status, Headers)
     }),
+    IsPrivate = is_private(Context, Status),
     Message = [
         ~"status ",
         integer_to_binary(Status),
         [[$\s, Shown] || #{code := Shown} <- [Said]],
-        [[~": ", Detail] || #{detail := Detail} <- [Said]],
+        [[~": ", Detail] || #{detail := Detail} <- [Said], not IsPrivate],
         [[~" (request ", Shown, $)] || #{request_id := Shown} <- [Said]],
         [[~". ", Hint] || Hint <- hint(Context, Status, Text, Body)]
     ],
-    Error = maps:merge(new(kind(Status), Operation, Message), Said#{status => Status}),
-    case Fields of
-        [] -> Error;
-        _ -> Error#{fields => Fields}
-    end.
+    Texts = maps:merge(Said, #{fields => Fields || Fields =/= []}),
+    Shown =
+        case IsPrivate of
+            true -> maps:map(fun hide/2, Texts);
+            false -> Texts
+        end,
+    maps:merge(new(kind(Status), Operation, Message), Shown#{status => Status}).
+
+is_private(#{private_reply := {Status, _}}, Status) -> true;
+is_private(_, _) -> false.
+
+hide(Key, Value) when Key =:= detail; Key =:= fields; Key =:= additional_info ->
+    permitio_hidden:wrap(Value);
+hide(_, Value) ->
+    Value.
 
 %% A reply with a status from 200 to 299 whose content the SDK cannot use. The text says why. It can
 %% name a field of the reply.
@@ -111,6 +126,13 @@ from_failure(#{operation := Operation} = Context, {unreadable, Why, Status}) ->
     Error#{status => Status};
 from_failure(#{operation := Operation}, {_, stopped}) ->
     new(closed, Operation, ~"the client was stopped before the call ended");
+from_failure(#{operation := Operation} = Context, {_, proxy_wants_a_login}) ->
+    new(connection, Operation, [
+        ~"no reply from ",
+        server(Context),
+        ~" (the proxy asked for a user name and a password, which this client cannot send). ",
+        ~"Use a proxy without a login"
+    ]);
 from_failure(#{operation := Operation} = Context, {_, Reason}) ->
     new(connection, Operation, [
         ~"no reply from ",
@@ -126,13 +148,6 @@ unexpected_reply(Context, Status, Words) ->
     [~"unexpected reply ", Start, ~"from ", server(Context), ~": ", Words].
 
 server(#{server := #{kind := Kind, url := Url}, secrets := Secrets}) ->
-from_failure(#{operation := Operation} = Context, {_, proxy_wants_a_login}) ->
-    new(connection, Operation, [
-        ~"no reply from ",
-        server(Context),
-        ~" (the proxy asked for a user name and a password, which this client cannot send). ",
-        ~"Use a proxy without a login"
-    ]);
     Name =
         case Kind of
             api -> ~"the Permit API at ";
@@ -246,6 +261,8 @@ retry_after(_, _) ->
     none.
 
 %% One text or none.
+hint(#{private_reply := {Status, Hint}}, Status, _, _) ->
+    [Hint];
 hint(#{server := #{kind := api}}, 404, _, Body) when Body =:= ?UNKNOWN_PATH ->
     [~"If the object exists, check the API URL: the API answers an unknown path like this too"];
 hint(#{server := #{kind := api}}, _, _, _) ->

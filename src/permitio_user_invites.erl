@@ -171,8 +171,11 @@ ignores the attributes without an error. In that case, set them with `permitio_u
 It returns the user, without the role that this call assigned. `permitio_users:get/2` returns the
 user with it. For a role on a resource instance, use `permitio_users:get_assigned_roles/2`.
 
-The kind of the error is `not_found` if there is no such invite. An invite that is approved already
-gives the kind `api` with the status 400.
+The kind of the error is `not_found` if there is no such invite.
+
+An invite that is approved already, or another email than that of the invite, gives the kind `api`
+with the status 400. What the server wrote can have personal data, so `message` does not repeat it,
+and `detail`, `fields` and `additional_info` are hidden values: `Detail()` reads the text.
 """.
 -spec approve(permitio:client(), Invite :: binary(), permitio_models:user_invite_approve()) ->
     {ok, permitio_models:user_read()} | {error, permitio:error()}.
@@ -183,5 +186,10 @@ approve(Client, Invite, Approval) ->
         path => ~"/v2/facts/{proj_id}/{env_id}/user_invites/{user_invite_id}/approve",
         args => #{user_invite_id => Invite},
         body => {{model, user_invite_approve}, ~"approval", Approval},
-        reply => {model, user_read}
+        reply => {model, user_read},
+        private_reply =>
+            {400, <<
+                "Check that the invite is not approved already, and that the email is that of the ",
+                "invite"
+            >>}
     }).

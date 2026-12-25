@@ -152,6 +152,61 @@ approve_returns_the_user_test() ->
         )
     end).
 
+%% What the server wrote can have personal data that the caller did not send.
+the_error_of_a_refused_approval_shows_no_text_of_the_reply_test() ->
+    Text = ~"The invite is for bea@example.org",
+    Body = #{
+        id => ~"r1",
+        error_code => ~"INVITE_REFUSED",
+        message => Text,
+        detail => [#{loc => [~"email"], msg => ~"not bea@example.org"}],
+        additional_info => #{email => ~"bea@example.org"}
+    },
+    permitio_fixture:run([{reply, 400, Body}], fun(Client, _) ->
+        {error, Error} = approve(Client),
+        ?assertMatch(
+            #{
+                kind := api,
+                operation := ~"approve_user_invite",
+                status := 400,
+                code := ~"INVITE_REFUSED",
+                request_id := ~"r1",
+                message :=
+                    <<
+                        "approve_user_invite: status 400 INVITE_REFUSED (request r1). Check that ",
+                        "the invite is not approved already, and that the email is that of the ",
+                        "invite"
+                    >>
+            },
+            Error
+        ),
+        [
+            ?assertEqual(nomatch, string:find(io_lib:format(Format, [Error]), "bea@"))
+         || Format <- ["~p", "~tp", "~0tp"]
+        ],
+        #{detail := Detail} = Error,
+        ?assertEqual(<<Text/binary, " email: not bea@example.org">>, Detail()),
+        ?assertMatch(
+            #{
+                detail := <<"The invite is for ", _/binary>>,
+                fields := [#{location := ~"email", message := ~"not bea@example.org"}],
+                additional_info := #{~"email" := ~"bea@example.org"}
+            },
+            permitio:reveal(Error)
+        )
+    end).
+
+%% Only for this status, so that the other errors say what is wrong.
+other_errors_of_an_approval_show_the_text_of_the_reply_test() ->
+    permitio_fixture:run([{reply, 409, #{message => ~"It is there"}}], fun(Client, _) ->
+        ?assertMatch(
+            {error, #{
+                detail := ~"It is there", message := ~"approve_user_invite: status 409: It is there"
+            }},
+            approve(Client)
+        )
+    end).
+
 %% The PDP container does not serve invites. A view that waits for the PDP can use them too.
 always_asks_the_api_test() ->
     Scope = #{organization_id => ~"o", project_id => ~"p", environment_id => ~"e"},
@@ -233,6 +288,9 @@ refuses_test_() ->
 
 list(Options) ->
     fun(Client) -> permitio_user_invites:list(Client, Options) end.
+
+approve(Client) ->
+    permitio_user_invites:approve(Client, ~"1", #{email => ~"ann@example.com", key => ~"ann"}).
 
 %% Replies
 
