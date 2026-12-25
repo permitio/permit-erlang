@@ -542,6 +542,8 @@ Viewer = #{role => ~"viewer", tenant => ~"default"},
   have such PDPs, leave `facts_via_pdp` off.
 - **Which environment:** always that of the API key that the container has. The scope of the client
   does not apply.
+- **Which keys:** these calls refuse a key with a backslash, `?`, `#` or an escape such as `%20`, or
+  with a semicolon at its end.
 - **Which PDP:** only the container. The cloud PDP does not serve these calls. A container before
   version 0.9.17 uses only the last value of a filter with several values, such as the option `user`
   of `permitio_role_assignments:list/2`, and gives no error. With such a container, make one call
