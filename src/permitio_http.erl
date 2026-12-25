@@ -243,9 +243,10 @@ secure(Socket, #{host := Host, tls := Tls}, Deadline) ->
     end.
 
 %% For an IP address the name is left out, and `ssl` compares the address of the socket. No value
-%% of `server_name_indication` may stand for "none", because that ends the comparison.
+%% of `server_name_indication` may stand for "none", because that ends the comparison. A name in a
+%% certificate has no final dot, so that of a full name such as `pdp.example.com.` is cut.
 tls(Host, Tls) ->
-    Name = [{server_name_indication, Host} || is_list(Host)],
+    Name = [{server_name_indication, string:trim(Host, trailing, ".")} || is_list(Host)],
     MatchFun = public_key:pkix_verify_hostname_match_fun(https),
     Name ++
         [

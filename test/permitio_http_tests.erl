@@ -705,6 +705,7 @@ accepts_a_certificate_for_the_host_test_() ->
      || {Title, Names, Host, ServerName} <- [
             {"name", ["localhost"], "localhost", "localhost"},
             {"one of several names", ["example.com", "localhost"], "localhost", "localhost"},
+            {"name with a final dot", ["localhost"], "localhost.", "localhost"},
             {"address", [{127, 0, 0, 1}], {127, 0, 0, 1}, none}
         ]
     ].
@@ -718,6 +719,7 @@ refuses_a_certificate_for_another_host_test_() ->
         end}
      || {Title, Names, Host} <- [
             {"another name", ["elsewhere.example.com"], "localhost"},
+            {"another name for one with a final dot", ["elsewhere.example.com"], "localhost."},
             {"an address for a name", [{127, 0, 0, 1}], "localhost"},
             {"a name for an address", ["localhost"], {127, 0, 0, 1}},
             {"another address", [{127, 0, 0, 2}], {127, 0, 0, 1}}
