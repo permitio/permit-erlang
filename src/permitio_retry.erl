@@ -59,7 +59,7 @@ may_resend(Rule, {ok, #{status := 409}}, Unclear) ->
 may_resend(_, {ok, #{status := Status}}, _) ->
     lists:member(Status, [500, 502, 503, 504]);
 may_resend(_, {error, {Stage, Reason}}, _) when Stage =:= sent; Stage =:= not_sent ->
-    Reason =/= stopped;
+    not lists:member(Reason, [stopped, proxy_wants_a_login]);
 may_resend(_, {error, _}, _) ->
     false.
 

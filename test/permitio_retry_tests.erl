@@ -26,6 +26,7 @@ each_rule_sends_its_failures_again_test_() ->
                 status(504),
                 {error, {not_sent, econnrefused}},
                 {error, {not_sent, nxdomain}},
+                {error, {not_sent, proxy_refused}},
                 {error, {sent, closed}},
                 {error, {sent, econnreset}}
             ]},
@@ -44,6 +45,7 @@ each_rule_sends_its_failures_again_test_() ->
                 {error, timeout},
                 {error, {not_sent, stopped}},
                 {error, {sent, stopped}},
+                {error, {not_sent, proxy_wants_a_login}},
                 {error, {unreadable, bad_chunk, 200}},
                 {error, {unreadable, not_http, none}}
             ]}

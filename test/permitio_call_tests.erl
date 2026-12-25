@@ -386,6 +386,27 @@ sends_nothing_again_without_retries_test() ->
         ?assertMatch({error, #{kind := connection}}, get_user(Client))
     end).
 
+%% The client has no login for it, so the next answer would be the same.
+asks_a_proxy_that_wants_a_login_only_once_test() ->
+    {Proxy, Url} = permitio_stub:start(),
+    ok = permitio_stub:plan(Proxy, fun(_) -> {reply, 407, [], ~""} end),
+    Options = #{
+        api_url => ~"https://api.example.com",
+        api_proxy => Url,
+        max_retries => 3,
+        max_backoff => 1
+    },
+    try
+        permitio_fixture:run(Options, [], fun(Client, _) ->
+            {error, Error} = get_user(Client),
+            ?assertMatch(#{kind := connection}, Error),
+            ?assertNotEqual(nomatch, string:find(map_get(message, Error), "Use a proxy without")),
+            ?assertMatch([#{method := ~"CONNECT"}], permitio_stub:requests(Proxy))
+        end)
+    after
+        permitio_stub:stop(Proxy)
+    end.
+
 returns_the_first_good_reply_test() ->
     Plan = [drop, {reply, 503, #{}}, {reply, 200, ~"good"}],
     permitio_fixture:run(#{max_retries => 3, max_backoff => 1}, Plan, fun(Client, _) ->

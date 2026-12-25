@@ -126,6 +126,13 @@ unexpected_reply(Context, Status, Words) ->
     [~"unexpected reply ", Start, ~"from ", server(Context), ~": ", Words].
 
 server(#{server := #{kind := Kind, url := Url}, secrets := Secrets}) ->
+from_failure(#{operation := Operation} = Context, {_, proxy_wants_a_login}) ->
+    new(connection, Operation, [
+        ~"no reply from ",
+        server(Context),
+        ~" (the proxy asked for a user name and a password, which this client cannot send). ",
+        ~"Use a proxy without a login"
+    ]);
     Name =
         case Kind of
             api -> ~"the Permit API at ";
@@ -162,8 +169,6 @@ reason(certificate_expired) ->
     ~"the certificate of the server has expired";
 reason(proxy_refused) ->
     ~"the proxy refused the connection";
-reason(proxy_wants_a_login) ->
-    ~"the proxy asked for a login, which this client does not have";
 reason(too_long) ->
     ~"the body is longer than 64 MiB";
 reason(no_clear_length) ->

@@ -422,7 +422,6 @@ says_why_there_is_no_reply_test_() ->
                 ~"the certificate of the server is not from an authority that this system knows"},
             {certificate_expired, ~"the certificate of the server has expired"},
             {proxy_refused, ~"the proxy refused the connection"},
-            {proxy_wants_a_login, ~"the proxy asked for a login, which this client does not have"},
             {protocol_version, ~"protocol version"},
             {failed, ~"failed"}
         ]
@@ -456,6 +455,20 @@ says_what_to_check_without_a_reply_test_() ->
             {"cloud PDP", cloud(), ~"the PDP at https://cloudpdp.api.permit.io", <<?CLOUD_CHECK>>}
         ]
     ].
+
+a_proxy_that_wants_a_login_does_not_work_test() ->
+    ?assertEqual(
+        #{
+            kind => connection,
+            operation => ~"get_user",
+            message => <<
+                "get_user: no reply from the Permit API at https://api.permit.io (the proxy asked ",
+                "for a user name and a password, which this client cannot send). Use a proxy ",
+                "without a login"
+            >>
+        },
+        permitio_error:from_failure(api(), {not_sent, proxy_wants_a_login})
+    ).
 
 a_client_that_was_stopped_is_closed_test_() ->
     [
