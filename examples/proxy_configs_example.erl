@@ -17,9 +17,12 @@ run(Permit) ->
         secret => {bearer, Token},
         mapping_rules => [rule(~"get", ~"read")]
     }),
+    %% A rule without an action does not have this field, and a pattern with it would skip the rule.
     [
-        io:format("~ts ~ts needs ~ts on ~ts~n", [Method, Url, Action, Resource])
-     || #{http_method := Method, url := Url, action := Action, resource := Resource} <- Rules
+        io:format("~ts ~ts has the action ~ts on ~ts~n", [
+            Method, Url, maps:get(action, Rule, ~"none"), Resource
+        ])
+     || #{http_method := Method, url := Url, resource := Resource} = Rule <- Rules
     ],
     %% The credential in a reply is a function, so that no print shows it by accident.
     io:format("the credential prints as ~p~n", [Secret]),
