@@ -70,7 +70,11 @@ The client sends a request again only if that is safe for the operation:
 
 - After a status from 500, or a connection that was lost during a request, the server may have done
   the work. So the operations of the first row are then also sent again after status 409, and a
-  delete of one object that finds nothing succeeds.
+  delete of one object that finds nothing succeeds. The client can't tell then whether the earlier
+  attempt deleted it, or the key or the environment was wrong.
+- Other removals, such as `permitio_users:unassign_role` and `permitio_role_assignments:unassign`,
+  return an error of the kind `not_found` in this case, although the earlier attempt may have worked.
+  So does a delete that your application itself repeats after an error.
 - A call that reached its time limit is never sent again.
 - `max_retries` is the number of further requests. The default is 3, and 0 turns them off.
 - The client waits as long as a `Retry-After` header asks. If that is more than a minute, or more

@@ -330,7 +330,10 @@ a server error or a lost reply. Any other `create`, and an `update`, are repeate
 [complete rules](docs/http-client.md#sending-a-request-again) are in the page about the HTTP client.
 
 If a request to delete one object fails without a clear answer, and the next attempt finds no such
-object, the delete succeeds.
+object, the delete succeeds. The client can't tell then whether the first attempt worked, or the key
+or the environment was wrong. Other removals, such as `permitio_users:unassign_role`, return an
+error of the kind `not_found` in this case, although the first attempt may have worked. So does a
+delete that your application itself repeats, for example after a `timeout`.
 
 ## Users and roles
 
