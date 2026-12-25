@@ -53,7 +53,8 @@ gh workflow run release.yml --repo permitio/permit-erlang --ref main -f version=
    approve it.
 3. The log of the job `publish` shows the address of the version on hex.pm and the SHA-256 of the
    package. Compare it with the one in the summary of the run, and approve the version there. You
-   need to be an owner of the package, with two-factor authentication. The job waits three hours.
+   need to be an owner of the package, with two-factor authentication. The job waits three hours, and
+   Hex keeps the version for [seven days][staged]. Reject it there if you do not want to release it.
 
 | Job | What it does |
 | --- | --- |
@@ -78,7 +79,7 @@ replaces a package.
 | What failed | What to do |
 | --- | --- |
 | `publish`, before the approval on hex.pm | Repair what the log names, and run the failed jobs again. |
-| `publish`, because nobody approved in time | Run the failed jobs again. The version is then sent to Hex once more. |
+| `publish`, because nobody approved in time | Hex keeps the version for seven days, and an owner can still approve it. To release it, run the failed jobs again. They send it once more, and it needs a new approval. After a late approval run them too, because `verify` and `tag` have not run. If you do not want to release it, reject it on hex.pm. |
 | `publish`, because someone refused the version on hex.pm | Find the reason, and start a new run with a new commit. |
 | `verify` does not find the version or its docs | Look at the [package][hex]. If they are there, run the failed jobs again. |
 | `verify` finds another package | Do not announce the version. Find the reason, and release a new version. |
@@ -158,8 +159,8 @@ order. `validate` stops until step 1 is done.
    add one with the repository owner `permitio`, the repository `permit-erlang`, the workflow
    `release.yml` and the environment `hex`. Only a full owner with two-factor authentication can do
    this. A transfer of the package removes the entry.
-5. **Approval on hex.pm.** Turn on [staged publishing][identity] for the package. Without it, a
-   version is there for everyone as soon as the workflow sends it.
+5. **Approval on hex.pm.** Check that [staged publishing][staged] is on for the package, as it is for
+   each new one. Without it, a version is there for everyone as soon as the workflow sends it.
 6. **1.0.0.** Set the version `1.0.0`, merge it, rehearse it and release it with the workflow.
 
 The rule for `main` requires the check `CI`, the last job of the [CI
@@ -169,3 +170,4 @@ rule.
 [advisories]: https://github.com/permitio/permit-erlang/security/advisories
 [hex]: https://hex.pm/packages/permitio
 [identity]: https://hex.pm/docs/workload-identity
+[staged]: https://hex.pm/docs/publish#staged-publishing
