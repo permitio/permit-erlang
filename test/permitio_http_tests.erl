@@ -839,6 +839,24 @@ refuses_a_certificate_for_another_host_test_() ->
         ]
     ].
 
+compares_a_name_with_a_certificate_for_a_domain_test_() ->
+    [
+        {Host, fun() ->
+            with_name(Host, [{127, 0, 0, 1}], fun() ->
+                run({tls, ["*.example.com"]}, Plan, fun(Context) ->
+                    Check(Context, connect(Context, #{host => Host}))
+                end)
+            end)
+        end}
+     || {Host, Plan, Check} <- [
+            {"pdp.example.com", [{reply, 200, #{}}], fun(_, Connection) ->
+                ?assertMatch({keep, {ok, _}}, ask(Connection))
+            end},
+            {"example.com", [], fun refused_by_tls/2},
+            {"a.pdp.example.com", [], fun refused_by_tls/2}
+        ]
+    ].
+
 refuses_a_certificate_of_an_unknown_authority_test() ->
     {Other, _} = permitio_stub:start(tls),
     Tls = [{cacerts, [permitio_stub:ca(Other)]}],
@@ -981,18 +999,11 @@ connects_to_an_ipv6_address_test() ->
 %% Not every system has a second address for `localhost`, so the test makes a name with two.
 tries_the_second_address_of_a_name_test() ->
     Name = "two-addresses.test",
-    Addresses = [{127, 0, 0, 1}, {0, 0, 0, 0, 0, 0, 0, 1}],
-    Lookup = inet_db:res_option(lookup),
-    [ok = inet_db:add_host(Address, [Name]) || Address <- Addresses],
-    ok = inet_db:set_lookup([file]),
-    try
+    with_name(Name, [{127, 0, 0, 1}, {0, 0, 0, 0, 0, 0, 0, 1}], fun() ->
         run(inet6, [{reply, 200, #{}}], fun(Context) ->
             ?assertMatch({keep, {ok, _}}, ask(connect(Context, #{host => Name})))
         end)
-    after
-        ok = inet_db:set_lookup(Lookup),
-        [ok = inet_db:del_host(Address) || Address <- Addresses]
-    end.
+    end).
 
 a_server_that_does_not_listen_gets_nothing_test_() ->
     [
@@ -1047,6 +1058,18 @@ run(Kind, Plan, Fun) ->
 
 log(Event, #{config := Events}) ->
     ets:insert(Events, {Event}).
+
+%% The VM has the name in its own table, so it works on every system.
+with_name(Name, Addresses, Fun) ->
+    Lookup = inet_db:res_option(lookup),
+    [ok = inet_db:add_host(Address, [Name]) || Address <- Addresses],
+    ok = inet_db:set_lookup([file]),
+    try
+        Fun()
+    after
+        ok = inet_db:set_lookup(Lookup),
+        [ok = inet_db:del_host(Address) || Address <- Addresses]
+    end.
 
 endpoint(Url, Ca) ->
     #{scheme := Scheme, host := Name, port := Port} = uri_string:parse(Url),
