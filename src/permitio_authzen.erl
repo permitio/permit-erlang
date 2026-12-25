@@ -27,7 +27,7 @@ The searches read every page and return all results. One time limit covers all p
 -export_type([subject/0, resource/0, evaluation/0, decision/0, found/0, metadata/0]).
 
 -doc """
-Who acts, such as `#{type => ~"user", id => ~"alice"}`.
+Who acts, such as `#{type => ~"user", id => ~"alice"}`. The ID can be a hidden value of a reply.
 
 The PDP reads the properties `email`, `first_name` and `last_name` as those of the user, and only
 your own policy code can read them. To change the email that attribute-based rules read, update the
@@ -35,7 +35,7 @@ user in Permit. The other properties count as the attributes of the user, for th
 """.
 -type subject() :: #{
     type := binary(),
-    id := binary(),
+    id := permitio:text(),
     properties => map() | permitio:hidden(map())
 }.
 
@@ -102,6 +102,7 @@ Returns whether a subject may do an action on a resource.
 evaluation(Client, Evaluation) ->
     ask(Client, ~"authzen_evaluation", ~"/access/v1/evaluation", #{
         body => fun(Settings) -> question(Settings, Evaluation, ~"evaluation") end,
+        secrets => fun(_) -> hidden_ids([Evaluation]) end,
         reply => fun(Json, _) -> read_decision(Json, ~"") end
     }).
 
@@ -122,6 +123,7 @@ evaluations(Client, Evaluations) ->
             Read = fun(Evaluation, Path) -> question(Settings, Evaluation, Path) end,
             #{~"evaluations" => permitio_decisions:indexed(Read, Evaluations, ~"evaluations")}
         end,
+        secrets => fun(_) -> hidden_ids(Evaluations) end,
         reply => fun(Json, _) -> read_decisions(Json, length(Evaluations)) end
     }).
 
@@ -145,7 +147,7 @@ search_subjects(Client, SubjectType, Action, Resource) ->
 when
     SubjectType :: binary(), Action :: binary(), Options :: permitio:context_options().
 search_subjects(Client, SubjectType, Action, Resource, Options) ->
-    search(Client, subject, Options, fun() ->
+    search(Client, {subject, []}, Options, fun() ->
         #{
             ~"subject" => #{
                 ~"type" => permitio_decisions:asked(SubjectType, ~"the subject type")
@@ -195,7 +197,7 @@ search_resources(Client, Subject, Action, ResourceType) ->
 when
     Action :: binary(), ResourceType :: binary(), Options :: permitio:context_options().
 search_resources(Client, Subject, Action, ResourceType, Options) ->
-    search(Client, resource, Options, fun() ->
+    search(Client, {resource, [Subject]}, Options, fun() ->
         Type = permitio_decisions:resource_type(ResourceType, ~"the resource type"),
         #{
             ~"subject" => subject(Subject, ~"subject"),
@@ -223,7 +225,7 @@ search_actions(Client, Subject, Resource) ->
 -spec search_actions(permitio:client(), subject(), resource(), permitio:context_options()) ->
     {ok, [binary()]} | {error, permitio:error()}.
 search_actions(Client, Subject, Resource, Options) ->
-    search(Client, action, Options, fun() ->
+    search(Client, {action, [Subject]}, Options, fun() ->
         #{
             ~"subject" => subject(Subject, ~"subject"),
             ~"resource" => resource(Resource, ~"resource")
@@ -236,7 +238,8 @@ ask(Client, Operation, Path, More) ->
         operation => Operation, method => post, path => Path, server => pdp, resend => if_failed
     }).
 
-search(Client, What, Options, Question) ->
+%% What to find, and the subject that the question names.
+search(Client, {What, Subjects}, Options, Question) ->
     Name = atom_to_binary(What),
     Operation = <<"authzen_search_", Name/binary, "s">>,
     Ask = fun(View, Tokens) ->
@@ -247,6 +250,7 @@ search(Client, What, Options, Question) ->
                 Body = maps:merge(Question(), Page),
                 permitio_decisions:context(Settings, Own, ~"context", Body)
             end,
+            secrets => fun(_) -> permitio_decisions:hidden_keys(Subjects) end,
             reply => fun(Json, _) -> {results(What, Json), next_token(Json, Tokens)} end
         })
     end,
@@ -274,6 +278,9 @@ question(Settings, Evaluation, Path) ->
         ~"action" => action(Action, At(action)),
         ~"resource" => resource(Resource, At(resource))
     }).
+
+hidden_ids(Evaluations) ->
+    permitio_decisions:hidden_keys([Subject || #{subject := Subject} <- Evaluations]).
 
 action(Name, Path) ->
     #{~"name" => permitio_decisions:asked(Name, Path)}.

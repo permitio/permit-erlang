@@ -80,6 +80,36 @@ asks_one_question_test_() ->
         )
     ].
 
+%% Such as the email of a user, if that is the key. An error of the PDP can repeat it.
+takes_a_hidden_value_as_the_id_of_the_subject_test_() ->
+    Subject = #{type => ~"user", id => permitio_hidden:wrap(~"ann@example.com")},
+    Refusal = {reply, 422, #{message => ~"no user ann@example.com"}},
+    Evaluation = (question())#{subject := Subject},
+    [
+        {Name, fun() ->
+            {{ok, _}, [{_, _, Body}]} = ask([{reply, 200, Reply}], Call),
+            [Question] = maps:get(~"evaluations", Body, [Body]),
+            ?assertMatch(#{~"subject" := #{~"id" := ~"ann@example.com"}}, Question),
+            {{error, Error}, [_]} = ask([Refusal], Call),
+            ?assertMatch(#{kind := validation, detail := ~"no user [REDACTED]"}, Error),
+            ?assertEqual(nomatch, string:find(io_lib:format("~tp", [Error]), "ann@"))
+        end}
+     || {Name, Reply, Call} <- [
+            {"evaluation", #{decision => true}, fun(Client) ->
+                permitio_authzen:evaluation(Client, Evaluation)
+            end},
+            {"evaluations", #{evaluations => [#{decision => true}]}, fun(Client) ->
+                permitio_authzen:evaluations(Client, [Evaluation])
+            end},
+            {"search_resources", #{results => []}, fun(Client) ->
+                permitio_authzen:search_resources(Client, Subject, ~"read", ~"document")
+            end},
+            {"search_actions", #{results => []}, fun(Client) ->
+                permitio_authzen:search_actions(Client, Subject, #{type => ~"document"})
+            end}
+        ]
+    ].
+
 %% The answer would be for the default tenant, and nobody asked about that.
 never_adds_the_default_tenant_test() ->
     {{ok, _}, [{_, _, Body}]} = ask(

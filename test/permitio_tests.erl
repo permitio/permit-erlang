@@ -80,6 +80,47 @@ takes_a_user_that_the_sdk_read_test() ->
         User
     ).
 
+%% Such as the email of a user, if that is the key. An error of the PDP can repeat it.
+takes_a_hidden_value_as_the_key_of_the_user_test_() ->
+    Hidden = permitio_hidden:wrap(~"ann@example.com"),
+    Url = #{method => ~"GET", url => ~"https://a.b"},
+    Decisions = #{allow => [#{allow => true}]},
+    Refusal =
+        {reply, 422, #{
+            message => ~"no user ann@example.com", additional_info => #{user => ~"ann@example.com"}
+        }},
+    [
+        {Name, fun() ->
+            Ask = fun(Client) -> Call(Client, User) end,
+            {{ok, _}, [{_, _, Body}]} = ask([{reply, 200, Reply}], Ask),
+            [#{~"user" := Sent}] = lists:flatten([Body]),
+            ?assertEqual(#{~"key" => ~"ann@example.com"}, Sent),
+            {{error, Error}, [_]} = ask([Refusal], Ask),
+            ?assertMatch(#{kind := validation, detail := ~"no user [REDACTED]"}, Error),
+            ?assertEqual(nomatch, string:find(io_lib:format("~tp", [Error]), "ann@"))
+        end}
+     || {Name, Reply, Call} <- [
+            {"check", #{allow => true}, fun(Client, User) ->
+                permitio:check(Client, User, ~"read", ~"document")
+            end},
+            {"bulk_check", Decisions, fun(Client, User) ->
+                permitio:bulk_check(Client, [question(#{user => User})])
+            end},
+            {"filter_objects", Decisions, fun(Client, User) ->
+                permitio:filter_objects(Client, User, ~"read", [~"document"])
+            end},
+            {"check_in_all_tenants", #{allowed_tenants => []}, fun(Client, User) ->
+                permitio:check_in_all_tenants(Client, User, ~"read", ~"document")
+            end},
+            {"check_url", #{allow => true}, fun(Client, User) ->
+                permitio:check_url(Client, User, Url, ~"acme")
+            end},
+            {"get_user_tenants", [], fun permitio:get_user_tenants/2},
+            {"get_user_permissions", #{}, fun permitio:get_user_permissions/2}
+        ],
+        User <- [Hidden, #{key => Hidden}]
+    ].
+
 names_the_tenant_for_a_proxy_test_() ->
     Header = fun(Tenant, Ask) ->
         permitio_fixture:run([{reply, 200, #{allow => true}}], fun(Client, Stub) ->

@@ -6,6 +6,7 @@
 -export([check/4, checks/2, asker/3, filter/3, url_check/3]).
 -export([tenants_query/3, permissions_query/3, authorized_query/4, tenant_header/1]).
 -export([asked/2, list/2, indexed/3, fields/4, free/3, resource/4, resource_type/2]).
+-export([hidden_keys/1]).
 -export([own/1, context/4]).
 -export([decision/3, decisions/2, counted/3, allowed_tenants/1, user_tenants/1, permissions/1]).
 -export([authorized_users/1, local_role_assignment/1]).
@@ -142,7 +143,18 @@ own(More, Options) ->
     ok = permitio_codec:known([context | More], Options, ~"the map of options"),
     maps:get(context, Options, #{}).
 
-user(Key, Path) when is_binary(Key) ->
+%% The keys of users, and the IDs of subjects, that the caller gave as hidden values. The PDP can
+%% repeat one in an error.
+-spec hidden_keys([User :: term()]) -> [permitio_redact:secret()].
+hidden_keys(Users) ->
+    Keys = [key(User) || User <- Users],
+    [{whole, permitio_hidden:reveal(Key)} || Key <- Keys, is_function(Key, 0)].
+
+key(#{key := Key}) -> Key;
+key(#{id := Id}) -> Id;
+key(Key) -> Key.
+
+user(Key, Path) when is_binary(Key); is_function(Key, 0) ->
     #{~"key" => asked(Key, Path)};
 user(User, Path) when is_map(User) ->
     Names = [email, first_name, last_name],

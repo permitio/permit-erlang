@@ -243,7 +243,8 @@
             id => binary(),
             tenant => binary(),
             properties => map() | permitio:hidden(map())}.
--type subject() :: #{type := binary(), id := binary(), properties => map() | permitio:hidden(map())}.
+-type subject() ::
+          #{type := binary(), id := permitio:text(), properties => map() | permitio:hidden(map())}.
 -spec evaluation(permitio:client(), evaluation()) -> {ok, decision()} | {error, permitio:error()}.
 -spec evaluations(permitio:client(), [evaluation()]) ->
                      {ok, [decision()]} | {error, permitio:error()}.

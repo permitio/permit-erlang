@@ -213,7 +213,8 @@ The kind of an error. A minor version can add one, so keep a last clause.
 A credential or personal data in a reply. No print, log or crash report shows the value.
 
 Call it to read the value: `Email()`. `reveal/1` opens all of them in a reply. A hidden value can go
-into a request as it is. As the user of a check, it has to be in a map, such as `#{key => Email}`.
+into a request as it is, also as the user of a check: `check(Client, Email, Action, Resource)`. No
+error of the check repeats it.
 
 Do not store it, and do not send it to another node: once a changed version of this package was
 loaded, calling an old hidden value can fail. Store what `reveal/1` returns.
@@ -227,7 +228,8 @@ loaded, calling an old hidden value can fail. Store what `reveal/1` returns.
 -type text() :: binary() | hidden(binary()).
 
 -doc """
-The user of a check: the key, or a map with the key and more about the user.
+The user of a check: the key, or a map with the key and more about the user. The key can be a hidden
+value of a reply.
 
 - `attributes`: for attribute-based rules. They count for this call only. In the PDP container they
   win over the stored attributes of the same name.
@@ -557,6 +559,7 @@ check(Client, User, Action, Resource, Options) ->
                 Settings, one_check(User, Action, Resource, Options), ~"", one_tenant
             )
         end,
+        secrets => fun(_) -> permitio_decisions:hidden_keys([User]) end,
         headers => fun permitio_decisions:tenant_header/1,
         reply => fun(Json, _) -> permitio_decisions:decision(~"allow", Json, ~"") end
     }).
@@ -580,7 +583,12 @@ The PDP limits the size of a request and the time for it. Split a long list into
 bulk_check(Client, []) ->
     permitio_call:nothing(Client, ~"bulk_check", fun() -> ok end);
 bulk_check(Client, Checks) ->
-    bulk(Client, Checks, fun(Settings) -> permitio_decisions:checks(Settings, Checks) end).
+    bulk(Client, Checks, #{
+        body => fun(Settings) -> permitio_decisions:checks(Settings, Checks) end,
+        secrets => fun(_) ->
+            permitio_decisions:hidden_keys([User || #{user := User} <- Checks])
+        end
+    }).
 
 -doc "As `filter_objects/5`, for objects that are resources themselves.".
 -spec filter_objects(client(), user(), Action :: binary(), [Object]) ->
@@ -624,8 +632,9 @@ filter_objects(Client, User, Action, Objects, Options) ->
                 Asker = permitio_decisions:asker(User, Action, Options),
                 permitio_decisions:filter(Settings, Asker, Resources)
             end,
+            Secrets = fun(_) -> permitio_decisions:hidden_keys([User]) end,
             maybe
-                {ok, Decisions} ?= bulk(Client, Objects, Body),
+                {ok, Decisions} ?= bulk(Client, Objects, #{body => Body, secrets => Secrets}),
                 {ok, [Object || {Object, true} <- lists:zip(Objects, Decisions)]}
             end;
         Result ->
@@ -657,6 +666,7 @@ check_in_all_tenants(Client, User, Action, Resource, Options) ->
                 Settings, one_check(User, Action, Resource, Options), ~"", all_tenants
             )
         end,
+        secrets => fun(_) -> permitio_decisions:hidden_keys([User]) end,
         reply => fun(Json, _) -> permitio_decisions:allowed_tenants(Json) end
     }).
 
@@ -689,6 +699,7 @@ check_url(Client, User, Request, Tenant, Options) ->
         body => fun(Settings) ->
             permitio_decisions:url_check(Settings, {User, Request, Tenant}, Options)
         end,
+        secrets => fun(_) -> permitio_decisions:hidden_keys([User]) end,
         headers => fun permitio_decisions:tenant_header/1,
         reply => fun(Json, _) -> permitio_decisions:decision(~"allow", Json, ~"") end
     }).
@@ -709,6 +720,7 @@ get_user_tenants(Client, User) ->
 get_user_tenants(Client, User, Options) ->
     ask(Client, ~"get_user_tenants", ~"/user-tenants", #{
         body => fun(Settings) -> permitio_decisions:tenants_query(Settings, User, Options) end,
+        secrets => fun(_) -> permitio_decisions:hidden_keys([User]) end,
         reply => fun(Json, _) -> permitio_decisions:user_tenants(Json) end
     }).
 
@@ -742,6 +754,7 @@ on that attribute can decide otherwise than in `check/5`.
 get_user_permissions(Client, User, Options) ->
     ask(Client, ~"get_user_permissions", ~"/user-permissions", #{
         body => fun(Settings) -> permitio_decisions:permissions_query(Settings, User, Options) end,
+        secrets => fun(_) -> permitio_decisions:hidden_keys([User]) end,
         reply => fun(Json, _) -> permitio_decisions:permissions(Json) end
     }).
 
@@ -823,9 +836,8 @@ one_check(User, Action, Resource, Options) ->
         context => permitio_decisions:own(Options)
     }.
 
-bulk(Client, Questions, Body) ->
-    ask(Client, ~"bulk_check", ~"/allowed/bulk", #{
-        body => Body,
+bulk(Client, Questions, More) ->
+    ask(Client, ~"bulk_check", ~"/allowed/bulk", More#{
         reply => fun(Json, _) -> permitio_decisions:decisions(Json, length(Questions)) end
     }).
 
