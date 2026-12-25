@@ -352,13 +352,13 @@ takes_another_connection_if_the_server_closed_this_one_unseen_test() ->
         [Connection] = labelled(Client, permitio_connection),
         true = erlang:suspend_process(Connection),
         wait_until(fun() -> permitio_stub:open_connections(Stub) =:= 0 end),
-        {message_queue_len, Before} = process_info(Connection, message_queue_len),
-        Calls = [in_process(fun() -> create_user(Client, ~"ann") end)],
+        Caller = in_process(fun() -> create_user(Client, ~"ann") end),
         wait_until(fun() ->
-            process_info(Connection, message_queue_len) =:= {message_queue_len, Before + 1}
+            process_info(Caller, [status, current_function]) =:=
+                [{status, waiting}, {current_function, {permitio_http, request, 3}}]
         end),
         true = erlang:resume_process(Connection),
-        ?assertMatch([{ok, _}], results(Calls)),
+        ?assertMatch([{ok, _}], results([Caller])),
         ?assertEqual({2, 2}, {
             length(permitio_stub:requests(Stub)), permitio_stub:connections(Stub)
         })
