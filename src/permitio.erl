@@ -210,7 +210,7 @@ The kind of an error. A minor version can add one, so keep a last clause.
 A credential or personal data in a reply. No print, log or crash report shows the value.
 
 Call it to read the value: `Email()`. `reveal/1` opens all of them in a reply. A hidden value can go
-into a request as it is.
+into a request as it is. As the user of a check, it has to be in a map, such as `#{key => Email}`.
 
 Do not store it, and do not send it to another node: once a changed version of this package was
 loaded, calling an old hidden value can fail. Store what `reveal/1` returns.

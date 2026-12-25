@@ -253,7 +253,8 @@ Level = maps:get(~"level", Attributes, 0).
 ```
 
 - Open a reply before you turn it into JSON, store it, or send it to another node.
-- A hidden value can go into a request as it is.
+- A hidden value can go into a request as it is. As the user of a check, it has to be in a map, such
+  as `#{key => Email}`.
 
 ### ERL-1-07: `null` in an update clears the field
 

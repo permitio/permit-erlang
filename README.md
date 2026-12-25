@@ -482,7 +482,8 @@ Level = maps:get(~"level", Attributes, 0).
 | Credentials: API keys, proxy configs and the login to Permit Elements | `secret`, `token`, `elements_token`, `redirect_url` |
 
 - Keys are not hidden, so use keys that say nothing about a person.
-- A hidden value can go into a request as it is.
+- A hidden value can go into a request as it is. As the user of a check, it has to be in a map, such
+  as `#{key => Email}`.
 - Don't store a hidden value, and don't send it to another node. Store what `permitio:reveal/1`
   returns.
 - The attributes of tenants and objects in the replies of the PDP are hidden too, as are `context`
