@@ -134,7 +134,12 @@ a_range_can_end_with_the_year_9999_in_every_zone_test() ->
         ?assertEqual(done, permitio_pages:next(permitio_audit_logs:all(Client, Range))),
         ?assertEqual(
             [
-                {~"GET", ~"/v2/pdps/p/e/audit_logs?timestamp_to=253402318799&page=1", none},
+                {
+                    ~"GET",
+                    <<"/v2/pdps/p/e/audit_logs?timestamp_from=1",
+                        "&timestamp_to=253402318799&page=1">>,
+                    none
+                },
                 {
                     ~"GET",
                     <<"/v2/pdps/p/e/audit_logs?timestamp_from=1767225600",
