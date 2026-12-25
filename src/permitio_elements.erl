@@ -3,6 +3,9 @@
 Logs users in to Permit Elements, and does what they can do there: access requests and operation
 approvals.
 
+Early access, all but `login_as/3`: the API can change, and these functions with it, also in a
+minor release.
+
 ```erlang
 {ok, #{error := null, elements_token := Token}} =
     permitio_elements:login_as(my_permit, ~"alice", ~"acme"),
@@ -131,6 +134,8 @@ login_as(Client, User, Tenant) ->
 -doc """
 Returns the first page of the access requests that the user can see, as `list_access_requests/4`
 does.
+
+Early access: the API can change, and this function with it, also in a minor release.
 """.
 -spec list_access_requests(permitio:client(), Config :: binary(), elements_token()) ->
     {ok, permitio_pages:page(permitio_models:access_request_list_item())}
@@ -156,6 +161,8 @@ list_access_requests(Client, Config, ElementsToken, Options) ->
 
 -doc """
 Returns an iterator over all access requests that the user can see. Read it with `m:permitio_pages`.
+
+Early access: the API can change, and this function with it, also in a minor release.
 """.
 -spec all_access_requests(permitio:client(), Config :: binary(), elements_token()) ->
     permitio_pages:iterator(permitio_models:access_request_list_item()).
@@ -385,6 +392,8 @@ cancel_access_request(Client, Config, ElementsToken, Request) ->
 -doc """
 Returns the first page of the operation approvals that the user can review, as
 `list_operation_approvals/4` does.
+
+Early access: the API can change, and this function with it, also in a minor release.
 """.
 -spec list_operation_approvals(permitio:client(), Config :: binary(), elements_token()) ->
     {ok, permitio_pages:page(permitio_models:operation_approval_list_item())}

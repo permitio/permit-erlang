@@ -2,6 +2,8 @@
 -moduledoc """
 The access requests of Permit Elements, for users who are not logged in there.
 
+Early access: the API can change, and these functions with it, also in a minor release.
+
 ```erlang
 Alice = #{config => ~"document-access", user => ~"alice", tenant => ~"acme"},
 {ok, #{id := Id}} = permitio_access_requests:create(my_permit, Alice, #{
@@ -58,7 +60,11 @@ The options of `list/3` and `all/3`. All can be left out.
     {status, any_text}
 ]).
 
--doc "Returns the first page of the access requests that the user can see, as `list/3` does.".
+-doc """
+Returns the first page of the access requests that the user can see, as `list/3` does.
+
+Early access: the API can change, and this function with it, also in a minor release.
+""".
 -spec list(permitio:client(), actor()) ->
     {ok, permitio_pages:page(permitio_models:access_request_list_item())}
     | {error, permitio:error()}.
@@ -84,6 +90,8 @@ list(Client, Actor, Options) ->
 
 -doc """
 Returns an iterator over all access requests that the user can see. Read it with `m:permitio_pages`.
+
+Early access: the API can change, and this function with it, also in a minor release.
 """.
 -spec all(permitio:client(), actor()) ->
     permitio_pages:iterator(permitio_models:access_request_list_item()).
