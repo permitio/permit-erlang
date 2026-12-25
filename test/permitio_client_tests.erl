@@ -645,7 +645,8 @@ sends_a_failed_lookup_again_for_a_caller_with_time_left_test_() ->
     ].
 
 %% The wait before the next attempt is random. In most runs it is too long for the first caller, and
-%% in all of them the second one has the time for it.
+%% in all of them the second one has the time for it. If the wait ends just before the time of the
+%% first caller, that attempt can end without an answer, and then there is a third one.
 sends_a_lost_lookup_again_for_a_caller_with_time_left_test() ->
     Lookups = counters:new(1, []),
     Plan = fun
@@ -661,7 +662,7 @@ sends_a_lost_lookup_again_for_a_caller_with_time_left_test() ->
     permitio_fixture:run(#{scope => unset, max_retries => 1}, Plan, fun(Client, Stub) ->
         [_, {_, Second}] = two_callers(Client, Stub),
         ?assertMatch({ok, _}, Second),
-        ?assertEqual(2, lookups(Stub))
+        ?assert(lists:member(lookups(Stub), [2, 3]), lookups(Stub))
     end).
 
 a_final_failure_of_the_lookup_is_for_all_callers_test_() ->
