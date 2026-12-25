@@ -184,8 +184,9 @@ jobs:
           SCAN_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: bash .github/scripts/scan-commits.sh
 
-  # The first failure of a long job stops the run, and CI fails at once. A job can wait only for
-  # whole jobs, so each long one has its own. The token of a fork cannot stop a run.
+  # The first failure of a job stops the run, and CI fails at once. A job can wait only for whole
+  # jobs, so each long one has its own, and the short ones share the last. The token of a fork cannot
+  # stop a run.
   stop-after-build:
     name: Stop after a failure
     needs: build
@@ -228,6 +229,48 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh run cancel "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY"
 
+  stop-after-codeql:
+    name: Stop after a failure
+    needs: codeql
+    if: failure() && github.event.pull_request.head.repo.fork != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Cancel the other jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run cancel "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY"
+
+  stop-after-docs:
+    name: Stop after a failure
+    needs: docs
+    if: failure() && github.event.pull_request.head.repo.fork != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Cancel the other jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run cancel "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY"
+
+  stop-after-checks:
+    name: Stop after a failure
+    needs: [review, scan, workflows]
+    if: failure() && github.event.pull_request.head.repo.fork != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Cancel the other jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run cancel "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY"
+
   ci:
     name: CI
     if: always()
@@ -240,10 +283,15 @@ jobs:
         env:
           RESULTS: ${{ toJSON(needs) }}
         run: |
-          jq -e --arg event "$GITHUB_EVENT_NAME" '
-            length > 0 and all(to_entries[];
-            .value.result == (if .key == "review" and $event == "push"
-              then "skipped" else "success" end))' <<<"$RESULTS"
+          failed=$(jq -r --arg event "$GITHUB_EVENT_NAME" '
+            if length == 0 then "none ran" else [to_entries[]
+              | select(.value.result != (if .key == "review" and $event == "push"
+                then "skipped" else "success" end))
+              | "\(.key) (\(.value.result))"] | join(", ") end' <<<"$RESULTS")
+          if [[ -n $failed ]]; then
+            echo "::error::CI needs these jobs: $failed"
+            exit 1
+          fi
 
   alert:
     name: Notify on failure on main

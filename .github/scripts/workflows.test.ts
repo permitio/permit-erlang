@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawnSync, type SpawnSyncReturns } from 'node:child_process';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -57,21 +57,19 @@ test('CI protects every PR and requires every relevant job', () => {
   assert.deepEqual(jobs.ci.needs.toSorted(), gates.toSorted());
 });
 
-test('the first failure of a long job stops the whole run', () => {
+test('the first failure of a job stops the whole run', () => {
   const stops = Object.entries(jobs).filter(([name]) => name.startsWith('stop-after-'));
-  for (const [name, { needs, if: condition, permissions, steps }] of stops) {
-    assert.equal(name, `stop-after-${needs}`);
+  const watched = stops.flatMap(([name, { needs = [], if: condition, permissions, steps }]) => {
     // It runs only after a failure, so that it never cancels a good run.
-    assert.match(condition ?? '', /^failure\(\) && /u);
-    assert.deepEqual(permissions, { actions: 'write' });
+    assert.equal(condition, 'failure() && github.event.pull_request.head.repo.fork != true', name);
+    assert.deepEqual(permissions, { actions: 'write' }, name);
     // Nothing else runs next to this permission.
-    assert.equal(steps.length, 1);
-    assert.match(steps[0]?.run ?? '', /^gh run cancel "\$GITHUB_RUN_ID" [^\n]*$/u);
-  }
-  assert.deepEqual(
-    stops.map(([, { needs }]) => needs),
-    ['build', 'test', 'package'],
-  );
+    assert.equal(steps.length, 1, name);
+    assert.match(steps[0]?.run ?? '', /^gh run cancel "\$GITHUB_RUN_ID" [^\n]*$/u, name);
+    if (typeof needs === 'string') assert.equal(name, `stop-after-${needs}`);
+    return needs;
+  });
+  assert.deepEqual(watched.toSorted(), jobs.ci.needs.toSorted());
   // CI also runs codeql.yml, and the hooks.
   const checks = workflows.filter(({ file }) => ['ci.yml', 'codeql.yml'].includes(file));
   assert.equal(checks.length, 2);
@@ -102,7 +100,7 @@ test('every workflow uses versions of Erlang/OTP that CI tests', () => {
   for (const { file, otp } of versions) assert.ok(tested.includes(String(otp)), `${file} ${otp}`);
 });
 
-test('a cancelled, failed or unexpectedly skipped check blocks CI', () => {
+test('a cancelled, failed or unexpectedly skipped check blocks CI, which names it', () => {
   const gate = jobs.ci.steps[0]?.run;
   assert.ok(gate);
   for (const event of ['pull_request', 'push']) {
@@ -112,18 +110,23 @@ test('a cancelled, failed or unexpectedly skipped check blocks CI', () => {
         { result: name === 'review' && event === 'push' ? 'skipped' : 'success' },
       ]),
     );
-    const run = (overrides: Record<string, { result: string }>): number | null =>
+    const run = (overrides: Record<string, { result: string }>): SpawnSyncReturns<string> =>
       spawnSync('bash', ['-euo', 'pipefail', '-c', gate], {
+        encoding: 'utf8',
         env: { GITHUB_EVENT_NAME: event, RESULTS: JSON.stringify({ ...results, ...overrides }) },
-      }).status;
-    assert.equal(run({}), 0);
+      });
+    assert.equal(run({}).status, 0);
     for (const name of jobs.ci.needs) {
       for (const result of ['failure', 'cancelled', 'skipped']) {
         if (results[name]?.result !== result) {
-          assert.equal(run({ [name]: { result } }), 1);
+          const { status, stdout } = run({ [name]: { result } });
+          assert.equal(status, 1);
+          assert.equal(stdout, `::error::CI needs these jobs: ${name} (${result})\n`);
         }
       }
     }
+    const stopped = run({ build: { result: 'failure' }, test: { result: 'cancelled' } });
+    assert.match(stopped.stdout, /: build \(failure\), test \(cancelled\)\n$/u);
   }
 });
 
@@ -235,6 +238,9 @@ test('only these jobs can write', () => {
     'ci.yml codeql security-events',
     'ci.yml review pull-requests',
     'ci.yml stop-after-build actions',
+    'ci.yml stop-after-checks actions',
+    'ci.yml stop-after-codeql actions',
+    'ci.yml stop-after-docs actions',
     'ci.yml stop-after-package actions',
     'ci.yml stop-after-test actions',
     'codeql.yml analyze security-events',

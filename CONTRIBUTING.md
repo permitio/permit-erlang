@@ -97,9 +97,9 @@ versions, so update them by hand, and take none that is less than a week old:
 ## Workflows
 
 The rule for `main` requires the check `CI` alone, which waits for every other job of its workflow.
-The first test that fails ends its job, and the first failure of a long job stops the others. Each
-week, `security.yml` scans the dependencies and the history, and `spec-drift.yml` compares the
-published API specs with the pinned ones.
+The first test that fails ends its job, and the first job that fails stops the others. The log of
+`CI` names it. Each week, `security.yml` scans the dependencies and the history, and
+`spec-drift.yml` compares the published API specs with the pinned ones.
 
 The workflows post to Slack with the shared action `slack-notify` of
 [permitio/actions](https://github.com/permitio/actions). The `config` of the step says what the
