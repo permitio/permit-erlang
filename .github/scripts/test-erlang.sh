@@ -1,15 +1,21 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# EUnit exits successfully with zero discovered tests. Strip terminal colors from its summary.
-log="$RUNNER_TEMP/eunit.log"
-rebar3 eunit --cover | sed -E $'s/\033\\[[0-9;]*m//g' | tee "$log"
-if ! grep -Eq '^[1-9][0-9]* tests, 0 failures$' "$log"; then
-  echo "::error::Expected a nonempty EUnit run with no failed or skipped tests." >&2
+# Runs all tests. EUnit also succeeds if it finds none, so it needs at least $FEWEST_TESTS here, and
+# none may be skipped or cancelled. With $COVERAGE, the tests cover this many percent of the code.
+log=$RUNNER_TEMP/eunit.log
+commands=(eunit)
+if [[ -n $COVERAGE ]]; then
+  commands=('do' eunit '--cover,' cover --verbose "--min_coverage=$COVERAGE")
+fi
+# The terminal colors would hide the summary.
+rebar3 "${commands[@]}" | sed -E $'s/\033\\[[0-9;]*m//g' | tee "$log"
+passed=$(sed -nE 's/^([0-9]+) tests, 0 failures$/\1/p' "$log")
+if [[ -z $passed ]]; then
+  echo '::error::Expected a summary of EUnit without failed, skipped or cancelled tests.'
   exit 1
 fi
-rebar3 cover --min_coverage 80
-if [[ ! -s _build/test/cover/index.html ]]; then
-  echo "::error::Missing EUnit coverage report." >&2
+if ((passed < FEWEST_TESTS)); then
+  echo "::error::Only $passed tests ran, and not $FEWEST_TESTS. See FEWEST_TESTS in ci.yml."
   exit 1
 fi

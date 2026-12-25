@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test, type TestContext } from 'node:test';
@@ -8,22 +8,36 @@ import { parse } from 'yaml';
 
 interface Job {
   name: string;
+  needs?: string | string[];
   permissions?: Record<string, string>;
   uses?: string;
   if?: string;
+  strategy?: { 'fail-fast'?: boolean; matrix: { otp?: string[]; include?: { otp: string }[] } };
+  'runs-on': string;
   'timeout-minutes': number;
-  steps: { run?: string }[];
+  steps: { run?: string; uses?: string; with?: Record<string, unknown> }[];
 }
 
 interface Workflow {
+  permissions: Record<string, string>;
+  jobs: Record<string, Job>;
+}
+
+interface Ci extends Workflow {
   on: { pull_request: null; push: { branches: string[] } };
-  permissions: { contents: string };
   jobs: Record<string, Job> & {
     ci: Job & { needs: string[] };
+    test: Job;
+    package: Job;
   };
 }
 
-const workflow = parse(readFileSync('.github/workflows/ci.yml', 'utf8')) as Workflow;
+const FOLDER = '.github/workflows';
+const workflows = readdirSync(FOLDER).map((file) => ({
+  file,
+  ...(parse(readFileSync(join(FOLDER, file), 'utf8')) as Workflow),
+}));
+const workflow = parse(readFileSync(join(FOLDER, 'ci.yml'), 'utf8')) as Ci;
 const { jobs } = workflow;
 
 test('CI protects every PR and requires every relevant job', () => {
@@ -39,8 +53,43 @@ test('CI protects every PR and requires every relevant job', () => {
   assert.deepEqual(jobs['codeql']?.permissions, { contents: 'read', 'security-events': 'write' });
   assert.equal(jobs.ci.name, 'CI');
   assert.equal(jobs.ci.if, 'always()');
-  const gates = Object.keys(jobs).filter((name) => name !== 'ci' && name !== 'alert');
+  const gates = Object.keys(jobs).filter((name) => !/^(?:ci|alert|stop-after-.*)$/u.test(name));
   assert.deepEqual(jobs.ci.needs.toSorted(), gates.toSorted());
+});
+
+test('the first failure of a long job stops the whole run', () => {
+  const stops = Object.entries(jobs).filter(([name]) => name.startsWith('stop-after-'));
+  for (const [name, { needs, if: condition, permissions, steps }] of stops) {
+    assert.equal(name, `stop-after-${needs}`);
+    // It runs only after a failure, so that it never cancels a good run.
+    assert.match(condition ?? '', /^failure\(\) && /u);
+    assert.deepEqual(permissions, { actions: 'write' });
+    // Nothing else runs next to this permission.
+    assert.equal(steps.length, 1);
+    assert.match(steps[0]?.run ?? '', /^gh run cancel "\$GITHUB_RUN_ID" [^\n]*$/u);
+  }
+  assert.deepEqual(
+    stops.map(([, { needs }]) => needs),
+    ['build', 'test', 'package'],
+  );
+  for (const name of ['test', 'package'] as const) {
+    assert.equal(jobs[name].strategy?.['fail-fast'], undefined);
+  }
+});
+
+test('every workflow uses versions of Erlang/OTP that CI tests', () => {
+  const tested = jobs.test.strategy?.matrix.otp ?? [];
+  // rebar.config says the oldest release, and README.md the oldest patch of it.
+  assert.equal(tested[0], '27.3.4');
+  const used = workflows.flatMap(({ file, jobs: all }) =>
+    Object.values(all).flatMap(({ steps = [], strategy }) => [
+      ...steps.map((step) => ({ file, otp: step.with?.['otp-version'] })),
+      ...(strategy?.matrix.include ?? []).map((lane) => ({ file, ...lane })),
+    ]),
+  );
+  const versions = used.filter(({ otp }) => typeof otp === 'string' && !otp.startsWith('$'));
+  assert.ok(versions.length > 0);
+  for (const { file, otp } of versions) assert.ok(tested.includes(String(otp)), `${file} ${otp}`);
 });
 
 test('a cancelled, failed or unexpectedly skipped check blocks CI', () => {
@@ -147,67 +196,144 @@ test('CodeQL analyzes workflow scripts and Actions on every change', () => {
 });
 
 test('all jobs use pinned actions, ephemeral credentials and versioned runners', () => {
-  for (const file of ['ci.yml', 'codeql.yml', 'security.yml']) {
-    const parsed = parse(readFileSync(join('.github/workflows', file), 'utf8')) as {
-      jobs: Record<
-        string,
-        Job & {
-          'runs-on': string;
-          steps: { uses?: string; with?: Record<string, unknown> }[];
-        }
-      >;
-    };
-    for (const job of Object.values(parsed.jobs)) {
+  for (const { file, jobs: all } of workflows) {
+    for (const [name, job] of Object.entries(all)) {
       if (job.uses) continue;
-      assert.equal(job['runs-on'], 'ubuntu-24.04');
-      assert.ok(job['timeout-minutes'] > 0);
-      for (const step of job.steps) {
-        if (!step.uses) continue;
-        assert.match(step.uses, /@[a-f\d]{40}$/u);
-        if (step.uses.startsWith('actions/checkout@')) {
-          assert.equal(step.with?.['persist-credentials'], false);
+      const where = `${file} ${name}`;
+      assert.equal(job['runs-on'], 'ubuntu-24.04', where);
+      assert.ok(job['timeout-minutes'] > 0, where);
+      for (const { uses = '', with: inputs } of job.steps) {
+        assert.match(uses, /^$|@[a-f\d]{40}$/u, where);
+        if (uses.startsWith('actions/checkout@')) {
+          assert.equal(inputs?.['persist-credentials'], false, where);
         }
       }
     }
   }
 });
 
-test('EUnit needs a complete nonempty result and a coverage report', (context) => {
+test('only these jobs can write', () => {
+  const writes = workflows.flatMap(({ file, permissions, jobs: all }) =>
+    // The rights of the workflow count for each of its jobs that names none.
+    Object.entries(all).flatMap(([name, job]) =>
+      Object.entries(job.permissions ?? permissions)
+        .filter(([, access]) => access === 'write')
+        .map(([right]) => `${file} ${name} ${right}`),
+    ),
+  );
+  assert.deepEqual(writes.toSorted(), [
+    'ci.yml codeql security-events',
+    'ci.yml review pull-requests',
+    'ci.yml stop-after-build actions',
+    'ci.yml stop-after-package actions',
+    'ci.yml stop-after-test actions',
+    'codeql.yml analyze security-events',
+    'release.yml publish id-token',
+    'release.yml tag attestations',
+    'release.yml tag contents',
+    'release.yml tag id-token',
+    'security.yml gitleaks security-events',
+  ]);
+});
+
+test('every script that a workflow or a script runs is there', () => {
+  const runs = workflows.flatMap(({ file, jobs: all }) =>
+    Object.values(all).flatMap(({ steps = [] }) =>
+      steps.map(({ run = '' }) => ({ file, text: run })),
+    ),
+  );
+  const scripts = ['.github/scripts', 'tools'].flatMap((folder) =>
+    readdirSync(folder)
+      .filter((name) => name.endsWith('.sh'))
+      .map((name) => join(folder, name))
+      .map((file) => ({ file, text: readFileSync(file, 'utf8') })),
+  );
+  for (const { file, text } of [...runs, ...scripts]) {
+    for (const [, name = ''] of text.matchAll(
+      /(?:bash|node|escript|python3 -B) ((?:\.github|tools|api-specs)\/[\w/.-]+)/gu,
+    )) {
+      assert.ok(existsSync(name), `${file}: ${name}`);
+    }
+    for (const [, name = ''] of text.matchAll(/bash "\$scripts\/([\w.-]+)"/gu)) {
+      assert.ok(existsSync(join('.github/scripts', name)), `${file}: ${name}`);
+    }
+  }
+});
+
+test('the tests need a complete result, enough tests and the coverage', (context) => {
   const folder = tempDirectory(context);
   writeFileSync(
     join(folder, 'rebar3'),
     `#!/usr/bin/env bash
 set -euo pipefail
-case "$*" in
-"eunit --cover") printf '%b\\n' "$SUMMARY"; exit "$STATUS" ;;
-"cover --min_coverage 80")
-  if [[ "$COVER" == "yes" ]]; then
-    mkdir -p _build/test/cover
-    echo report > _build/test/cover/index.html
-  fi ;;
-*) exit 2 ;;
-esac
+echo "$*" >"$RUNNER_TEMP/command"
+printf '%b\\n' "$SUMMARY"
+exit "$STATUS"
 `,
     { mode: 0o700 },
   );
-  const run = (summary: string, status = 0, coverage = true) =>
+  const run = (summary: string, { status = 0, coverage = '' } = {}) =>
     spawnSync('bash', [join(import.meta.dirname, 'test-erlang.sh')], {
-      cwd: folder,
+      encoding: 'utf8',
       env: {
         RUNNER_TEMP: folder,
         PATH: `${folder}:${process.env['PATH']}`,
         SUMMARY: summary,
         STATUS: String(status),
-        COVER: coverage ? 'yes' : 'no',
+        COVERAGE: coverage,
+        FEWEST_TESTS: '12',
+      },
+    });
+  assert.equal(run('12 tests, 0 failures').status, 0);
+  assert.equal(readFileSync(join(folder, 'command'), 'utf8'), 'eunit\n');
+  assert.equal(
+    run(String.raw`\033[0;32m13 tests, 0 failures\n\033[0m`, { coverage: '95' }).status,
+    0,
+  );
+  assert.equal(
+    readFileSync(join(folder, 'command'), 'utf8'),
+    'do eunit --cover, cover --verbose --min_coverage=95\n',
+  );
+  const few = run('11 tests, 0 failures');
+  assert.equal(few.status, 1);
+  assert.match(few.stdout, /Only 11 tests ran, and not 12/u);
+  for (const summary of [
+    '',
+    'There were no tests to run.',
+    '13 tests, 1 failures',
+    '13 tests, 0 failures, 1 skipped',
+    '13 tests, 0 failures, 2 cancelled',
+  ]) {
+    assert.equal(run(summary).status, 1, summary);
+  }
+  assert.equal(run('13 tests, 0 failures', { status: 2 }).status, 2);
+});
+
+test('the scan of Hex packages covers the plugins, and ends with the result of OSV', (context) => {
+  const folder = tempDirectory(context);
+  const stub = (name: string, body: string) =>
+    writeFileSync(join(folder, name), `#!/usr/bin/env bash\nset -euo pipefail\n${body}\n`, {
+      mode: 0o700,
+    });
+  const inventory = { components: [{ name: 'exampleclient', version: '1.0.0' }] };
+  const reports = join(import.meta.dirname, 'testdata/audit');
+  stub('rebar3', 'echo "$*" >"$RUNNER_TEMP/command"');
+  stub('escript', `[[ "$*" == *' _build/default/plugins' ]]\necho '${JSON.stringify(inventory)}'`);
+  stub('osv-scanner', `cat "${reports}/$REPORT"\nexit "$STATUS"`);
+  const run = (report: string, status: number) =>
+    spawnSync('bash', [join(import.meta.dirname, 'audit.sh'), join(folder, 'report.json')], {
+      env: {
+        PATH: `${folder}:${process.env['PATH']}`,
+        RUNNER_TEMP: folder,
+        REPORT: report,
+        STATUS: String(status),
       },
     }).status;
-  assert.equal(run('1 tests, 0 failures', 0, false), 1);
-  assert.equal(run('0 tests'), 1);
-  assert.equal(run('1 tests, 1 failures'), 1);
-  assert.equal(run('2 tests, 0 failures, 1 skipped'), 1);
-  assert.equal(run('12 tests, 0 failures', 2), 2);
-  assert.equal(run('1 tests, 0 failures'), 0);
-  assert.equal(run(String.raw`\033[0;32m12 tests, 0 failures\n\033[0m`), 0);
+  assert.equal(run('osv-clean.json', 0), 0);
+  // rebar3 fetches the plugins before it runs a command.
+  assert.equal(readFileSync(join(folder, 'command'), 'utf8'), 'plugins list\n');
+  assert.equal(run('osv-alert.json', 1), 1);
+  assert.equal(run('osv-clean.json', 127), 2);
 });
 
 test('Dependabot can update the private workflow package outside .github', () => {

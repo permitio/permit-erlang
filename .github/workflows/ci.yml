@@ -26,13 +26,14 @@ jobs:
       security-events: write
 
   build:
-    name: Check Erlang and workflow scripts
+    name: Check the code, the spec kit and the workflows
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+      # Dependabot does not update the versions of Erlang, Elixir and rebar3. See CONTRIBUTING.md.
       - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
         with:
           otp-version: '29.2'
@@ -47,7 +48,7 @@ jobs:
           npm_config_ignore_scripts: 'true'
         with:
           run_install: false
-      - name: Scan every locked Erlang dependency
+      - name: Scan the locked packages and the plugins of rebar3
         run: |
           bash .github/scripts/install-osv.sh
           bash .github/scripts/audit.sh "$RUNNER_TEMP/osv.json"
@@ -59,17 +60,83 @@ jobs:
           exit "$status"
       - name: Install locked tools without lifecycle scripts
         run: pnpm install --frozen-lockfile --ignore-scripts
-      - name: Check formatting, lint, types, spelling, secrets and workflow definitions
+      - name: Run the hooks for formatting, lint, types, spelling, secrets and generated files
         run: pnpm exec prek run --all-files --show-diff-on-failure
       - name: Exercise workflow gates and scripts
         run: pnpm test
-      - name: Compile, cross-reference and test the Erlang client
+      - name: Compile without a warning, and check the calls and the types
         run: |
-          rebar3 compile
+          rebar3 as strict compile
           rebar3 xref
           rebar3 dialyzer
-          bash .github/scripts/test-erlang.sh
           git diff --exit-code -- rebar.lock
+      - name: Compare the public API with api/permitio.txt
+        run: escript tools/api_snapshot.escript check
+      - name: Test the spec kit
+        run: |
+          python3 -B api-specs/kit.py cases --check
+          python3 -B -m unittest discover -s api-specs/tests -t api-specs
+
+  test:
+    name: Erlang/OTP ${{ matrix.otp }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        # The oldest version that the SDK supports, and the newest one of each supported release.
+        otp: ['27.3.4', '27.3.4.21', '28.5.0.10', '29.2']
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          otp-version: ${{ matrix.otp }}
+          rebar3-version: '3.28.1'
+          version-type: strict
+      - name: Run all tests
+        env:
+          COVERAGE: ${{ matrix.otp == '29.2' && '95' || '' }}
+          # EUnit succeeds without tests. Raise this number with the number of tests.
+          FEWEST_TESTS: '4100'
+        run: bash .github/scripts/test-erlang.sh
+
+  package:
+    name: Use the package with Elixir ${{ matrix.elixir }} on Erlang/OTP ${{ matrix.otp }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      matrix:
+        include:
+          - { otp: '27.3.4.21', elixir: '1.18.6' }
+          - { otp: '29.2', elixir: '1.20.5' }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          otp-version: ${{ matrix.otp }}
+          elixir-version: ${{ matrix.elixir }}
+          rebar3-version: '3.28.1'
+          version-type: strict
+      - run: bash tools/rehearse.sh
+
+  docs:
+    name: Build the docs
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # The plugin rebar3_ex_doc has ExDoc for OTP 26 to 28.
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          otp-version: '28.5.0.10'
+          rebar3-version: '3.28.1'
+          version-type: strict
+      - run: bash tools/docs.sh
 
   workflows:
     name: Audit Actions with online checks
@@ -117,10 +184,54 @@ jobs:
           SCAN_HEAD: ${{ github.event.pull_request.head.sha || github.sha }}
         run: bash .github/scripts/scan-commits.sh
 
+  # The first failure of a long job stops the run, and CI fails at once. A job can wait only for
+  # whole jobs, so each long one has its own. The token of a fork cannot stop a run.
+  stop-after-build:
+    name: Stop after a failure
+    needs: build
+    if: failure() && github.event.pull_request.head.repo.fork != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Cancel the other jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run cancel "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY"
+
+  stop-after-test:
+    name: Stop after a failure
+    needs: test
+    if: failure() && github.event.pull_request.head.repo.fork != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Cancel the other jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run cancel "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY"
+
+  stop-after-package:
+    name: Stop after a failure
+    needs: package
+    if: failure() && github.event.pull_request.head.repo.fork != true
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: write
+    steps:
+      - name: Cancel the other jobs
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh run cancel "$GITHUB_RUN_ID" --repo "$GITHUB_REPOSITORY"
+
   ci:
     name: CI
     if: always()
-    needs: [build, codeql, workflows, review, scan]
+    needs: [build, codeql, docs, package, review, scan, test, workflows]
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions: {}
@@ -130,7 +241,7 @@ jobs:
           RESULTS: ${{ toJSON(needs) }}
         run: |
           jq -e --arg event "$GITHUB_EVENT_NAME" '
-            keys == ["build", "codeql", "review", "scan", "workflows"] and all(to_entries[];
+            length > 0 and all(to_entries[];
             .value.result == (if .key == "review" and $event == "push"
               then "skipped" else "success" end))' <<<"$RESULTS"
 
