@@ -148,6 +148,8 @@ refuses_test_() ->
             },
             {list(#{users => [~"alice", null]}), "list_audit_logs: users " ++ Text},
             {list(#{users => undefined}), "list_audit_logs: users is not set. Leave it out"},
+            {list(#{users => ~""}), "list_audit_logs: users is blank"},
+            {list(#{users => [~"alice", ~" "]}), "list_audit_logs: users is blank"},
             {
                 list(#{resources => []}),
                 "list_audit_logs: resources is empty. Leave it out, or name at least one"

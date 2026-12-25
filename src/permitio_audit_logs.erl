@@ -70,7 +70,7 @@ The options of `list/2` and `all/2`. All can be left out.
     {tenant, any_text},
     {timestamp_from, time_from},
     {timestamp_to, time_to},
-    {users, any_texts}
+    {users, texts}
 ]).
 
 %% The end of the year 9999.
