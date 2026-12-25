@@ -66,6 +66,19 @@ wire_cases_test_() ->
         ]
     end}.
 
+%% The stub looks for the texts that a case hides only in what the runner kept.
+keeps_the_error_of_a_client_that_does_not_start_test() ->
+    Shown = ets:new(shown, [bag]),
+    Run = #{api => ~"ftp://a", pdp => ~"http://b", shown => Shown, done => ets:new(done, [])},
+    {fail, #{kind := invalid_config, message := Message}} =
+        call(#{}, #{~"api_key" => ~"k"}, Run),
+    ?assertMatch(
+        [_ | _], [
+            Text
+         || {text, Text} <- ets:tab2list(Shown), binary:match(Text, Message) =/= nomatch
+        ]
+    ).
+
 %% The files
 
 %% Each case with the secrets of its file.
@@ -192,19 +205,26 @@ in_own_process(Fun) ->
         error(the_call_does_not_return)
     end.
 
-call(Case, Secrets, #{api := Api, pdp := Pdp, shown := Shown} = Run) ->
+call(Case, Secrets, #{api := Api, pdp := Pdp, done := Done, shown := Shown}) ->
     #{~"api_key" := Key} = Secrets,
     Defaults = #{~"api_key" => Key, ~"api_url" => Api, ~"pdp_url" => Pdp},
     Settings = maps:merge(Defaults, filled(maps:get(~"client", Case, #{}), Secrets)),
+    %% Makes a call of the SDK, and keeps what it returned.
+    Apply = fun(Module, Function, Arguments) ->
+        ets:insert(Done, {{called, {Module, Function}}}),
+        Result = apply(Module, Function, Arguments),
+        keep(Shown, text, [Result]),
+        Result
+    end,
     try
         maybe
-            {ok, Client} ?= permitio_dispatcher:open(Settings),
+            {ok, Client} ?= permitio_dispatcher:open(Settings, Apply),
             try
                 View = derive(maps:to_list(maps:get(~"derive", Case, #{})), Client),
                 keep(Shown, text, [Client, View, sys:get_state(Client), sys:get_status(Client)]),
                 Args = filled(map_get(~"args", Case), Secrets),
                 Times = lists:seq(1, maps:get(~"repeat", Case, 1)),
-                lists:last([call_once(Case, View, Args, Run) || _ <- Times])
+                lists:last([call_once(Case, View, Args, Apply) || _ <- Times])
             after
                 ok = permitio:stop(Client)
             end
@@ -228,13 +248,7 @@ derive([{~"wait_for_sync", #{~"ms" := Wait, ~"policy" := ~"fail"}}], Client) ->
 derive([{~"wait_for_sync", #{~"ms" := Wait}}], Client) ->
     permitio:wait_for_sync(Client, Wait).
 
-call_once(#{~"do" := Do} = Case, Client, Args, #{done := Done, shown := Shown}) ->
-    Apply = fun(Module, Function, Arguments) ->
-        ets:insert(Done, {{called, {Module, Function}}}),
-        Result = apply(Module, Function, Arguments),
-        keep(Shown, text, [Result]),
-        Result
-    end,
+call_once(#{~"do" := Do} = Case, Client, Args, Apply) ->
     Answer =
         case Case of
             #{~"take" := Take} ->

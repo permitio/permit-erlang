@@ -7,7 +7,7 @@
 %% A function returns `{error, Text}` for a mistake in what it got, such as an unknown name, and
 %% throws `{unsupported, Reason}` for a value that Erlang does not have.
 
--export([open/1, dispatch/3, dispatch/4, iterate/4, iterate/5]).
+-export([open/1, open/2, dispatch/3, dispatch/4, iterate/4, iterate/5]).
 -export_type([args/0, apply/0, failure/0]).
 
 -type json() :: json:decode_value().
@@ -21,6 +21,11 @@
 %% A client with the settings of a case.
 -spec open(#{binary() => json()}) -> {ok, permitio:client()} | failure() | {error, binary()}.
 open(Settings) ->
+    open(Settings, fun erlang:apply/3).
+
+-spec open(#{binary() => json()}, apply()) ->
+    {ok, permitio:client()} | failure() | {error, binary()}.
+open(Settings, Apply) ->
     maybe
         {ok, Options} ?=
             checked(fun() ->
@@ -28,7 +33,7 @@ open(Settings) ->
                     lists:append([setting(Name, Value) || Name := Value <- Settings])
                 )
             end),
-        {error, #{} = Error} ?= permitio:start_link(Options),
+        {error, #{} = Error} ?= Apply(permitio, start_link, [Options]),
         {fail, failure(Error)}
     end.
 
