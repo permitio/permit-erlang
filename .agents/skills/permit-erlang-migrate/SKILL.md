@@ -53,7 +53,7 @@ results with their IDs.
    | `<<"data">>`, `<<"total_count">>`, and `length(`, `[]` or a list comprehension on the result of a function whose name starts with `list_` | ERL-1-09 |
    | `404` after a delete or an unassign, and jobs that try a removal again | ERL-1-10 |
    | `proxy`, `HTTPS_PROXY`, `https_proxy` and `follow_redirect` | ERL-1-11 |
-   | Strings, such as `"alice"`, and `list_to_binary(` in a request or in attributes, texts with letters such as `ë`, and keys that can be blank or have a slash | ERL-1-12 |
+   | Strings, such as `"alice"`, and `list_to_binary(` in a request or in attributes, texts with letters such as `ë`, keys that can be blank or have a slash, and filters of a list that can be blank | ERL-1-12 |
 
 6. Add the new dependency with ERL-1-20, and then change the calls, one module at a time:
    - the client and its settings: ERL-1-21 and ERL-1-22

@@ -93,7 +93,7 @@ end.
 | Before | 1.0 |
 | --- | --- |
 | `{ok, Body, Info}` | `{ok, Value}`, or `ok` if there is nothing to return, as after a delete |
-| `{error, Body, #{status := Status}}` | `{error, Error}` with the fields `kind` and `status`. What the body said is in `code`, `detail`, `fields` and `additional_info`. |
+| `{error, Body, #{status := Status}}` | `{error, Error}` with the fields `kind` and `status`. What the body said is in `code`, `detail`, `fields` and `additional_info`. The last three are functions if `permitio_user_invites:approve/3` fails with status 400, see [ERL-1-06](#erl-1-06-personal-data-and-credentials-in-a-reply-are-functions). |
 | `{error, invalid_json, Info}` | `{error, Error}` with the kind `unexpected_response` |
 | `{error, invalid_path_segment}` | `{error, Error}` with the kind `invalid_argument` |
 | `{error, Reason}` with a reason of `hackney` | `{error, Error}` with the kind `connection` or `timeout` |
@@ -253,8 +253,8 @@ Level = maps:get(~"level", Attributes, 0).
 ```
 
 - Open a reply before you turn it into JSON, store it, or send it to another node.
-- A hidden value can go into a request as it is. As the user of a check, it has to be in a map, such
-  as `#{key => Email}`.
+- A hidden value can go into a request as it is, also as the user of a check:
+  `permitio:check(Client, Email, ~"read", ~"document")`.
 
 ### ERL-1-07: `null` in an update clears the field
 
@@ -414,6 +414,10 @@ In 1.0 these values are errors of the kind `invalid_argument`, and nothing is se
 | A string or an atom as a text, such as `"alice"` | `~"alice"`. For a variable, use `unicode:characters_to_binary/1` or `atom_to_binary/1`. |
 | A binary that is not UTF-8, such as `<<"Zoë">>` | `~"Zoë"` or `<<"Zoë"/utf8>>` |
 | A key that is blank, `.` or `..` | A key that names an object. Check values that come from a request before you use them. |
+| A blank tenant or resource instance of a role or an invite | The key or ID of the object. Leave the field out only if the role is meant for the whole tenant. |
+| A blank text as a filter of a list. Only the `role` of users can be empty, which finds those without a role. | Leave the filter out to get all |
+| A `resource_id` of a condition set without the type `~"resourceset"` | `type => ~"resourceset"`, or no `resource_id` for a user set |
+| A blank credential of a proxy config | The credential |
 | A key with a slash, where the call has it in its URL, as `permitio_users:get/2` does | The ID of the object |
 
 **Attributes are different.** There a string is a list of numbers, and nothing reports it:
