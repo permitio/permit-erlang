@@ -83,7 +83,8 @@ list_request(Options) ->
 -doc """
 Creates a rule. Returns the rules that the API created.
 
-After an error of the kind `server` or `connection`, the rule may exist, and `list/2` tells.
+After an error of the kind `connection`, `timeout` or `server`, the rule may exist, and `list/2`
+tells.
 
 The kind of the error is:
 
