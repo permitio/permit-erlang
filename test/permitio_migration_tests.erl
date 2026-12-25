@@ -242,6 +242,7 @@ wrong(Calls) ->
     ~"host",
     ~"auth",
     ~"extends",
+    ~"when",
     ~"hackney_opts",
     ~"http_proxy",
     ~"https_proxy"
@@ -264,6 +265,35 @@ options_and_fields_exist_test_() ->
             }
          || {Line, Word} <- Words
         ].
+
+%% Some fields have another name in the JSON of the API, and so in the replies of the old client.
+each_field_with_another_name_is_in_a_table_test_() ->
+    #{~"models" := Models} = json:decode(read("api-specs/ir.json")),
+    Renamed = lists:usort([
+        {Name, New}
+     || #{~"kind" := ~"object", ~"fields" := Fields} <- Models,
+        #{~"name" := Name, ~"sdk_name" := New} <- Fields,
+        Name =/= New
+    ]),
+    Rows = [
+        {in_code_marks(Before), in_code_marks(After)}
+     || [Before, After] <- matches(guide(), ~"(?m)^\\| (.+?) \\| (.+) \\|$")
+    ],
+    [
+        ?_assert(length(Renamed) > 5),
+        [
+            {
+                binary_to_list(Name),
+                ?_assertNotEqual([], [
+                    Row
+                 || {Before, After} = Row <- Rows,
+                    lists:member(Name, Before),
+                    lists:member(New, After)
+                ])
+            }
+         || {Name, New} <- Renamed
+        ]
+    ].
 
 known_names() ->
     {ok, Forms} = epp:parse_file("src/generated/permitio_model_specs.erl", []),
@@ -454,6 +484,18 @@ the_skill_says_what_to_search_for_test() ->
     Rows = lists:append(matches(read(?SKILL), ~"(?m)^ *\\| .+ \\| (ERL-\\S+) \\|$")),
     [{_, First, Last} | _] = ?SECTIONS,
     ?assertEqual([], [id(Number) || Number <- lists:seq(First, Last)] -- Rows).
+
+%% Nothing reports code that reads a field of a reply by its old name.
+the_skill_searches_for_each_old_name_of_a_reply_test() ->
+    [_, Table] = binary:split(entry(~"ERL-1-05"), ~"| --- | --- |\n"),
+    Names = [
+        Name
+     || [Before] <- matches(Table, ~"(?m)^\\| (.+?) \\| "),
+        Name <- in_code_marks(Before)
+    ],
+    ?assert(length(Names) > 5),
+    Missing = [Name || Name <- Names, not has(read(?SKILL), <<"`<<\"", Name/binary, "\">>`">>)],
+    ?assertEqual([], Missing).
 
 the_skill_names_each_entry_test() ->
     Named = lists:usort(lists:append(matches(read(?SKILL), ~"(ERL-\\d-\\d\\d)"))),
