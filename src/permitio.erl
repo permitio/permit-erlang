@@ -74,7 +74,8 @@ The options of `start_link/1` and `child_spec/1`. All can be left out.
 - `pdp_url`: the PDP, which answers the checks. Default: `PERMIT_PDP_URL`, else
   `http://localhost:7766`.
 - `timeout`: milliseconds for a whole call, with all its attempts and waits. Default: 30000.
-- `api_timeout`, `pdp_timeout`: the same for the calls to one of the servers.
+- `api_timeout`, `pdp_timeout`: the same for the calls to one of the servers. Calls that go through
+  the PDP with `facts_via_pdp` have the limit `api_timeout`.
 - `max_retries`: how often a failed request is sent again. Default: 3. 0 turns this off.
 - `max_backoff`: the longest wait in milliseconds before a request is sent again. Default: 5000. The
   header `Retry-After` of a reply can ask for a longer one.

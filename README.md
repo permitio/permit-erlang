@@ -526,13 +526,13 @@ Viewer = #{role => ~"viewer", tenant => ~"default"},
   tenant, creating or updating a resource instance, and creating a relationship tuple. No other call
   waits. For a user with role assignments, the wait is for the user, and a role can come later. To
   wait for a role, assign it by itself.
-- **How long:** the wait is added to the time limit of the call. For another wait in one place, use
-  the view that `permitio:wait_for_sync(Permit, 10_000)` returns. It refuses a call that goes
-  through the PDP and cannot wait. A call that goes to the API directly, such as one for a group or
-  a user invite, works on the view and does not wait. Without `wait_for_sync`, the container waits
-  up to 10 seconds by default, and the time limit stays the same. Keep the wait well below 60
-  seconds: after that time, the container by default ends the call with status 502, even if Permit
-  made the change.
+- **How long:** these calls have the time limit `api_timeout`, not `pdp_timeout`, and the wait is
+  added to it. For another wait in one place, use the view that
+  `permitio:wait_for_sync(Permit, 10_000)` returns. It refuses a call that goes through the PDP and
+  cannot wait. A call that goes to the API directly, such as one for a group or a user invite, works
+  on the view and does not wait. Without `wait_for_sync`, the container waits up to 10 seconds by
+  default, and the time limit stays the same. Keep the wait well below 60 seconds: after that time,
+  the container by default ends the call with status 502, even if Permit made the change.
 - **If the change takes longer:** with `fail` the call returns an error with status 424, although
   Permit has made the change. With `ignore` it returns as usual. With a number alone, the settings
   of the container decide. By default that is `ignore`.

@@ -46,8 +46,9 @@ connection.
 
 There is no other limit for opening a connection. If an address does not answer at all, the first
 attempt can use the whole time, and the request is not sent again. `api_timeout` and `pdp_timeout`
-set the limit for one of the two servers. `permitio:with_timeout/2` returns a view with another limit
-for both:
+set the limit for one of the two servers. Calls that go through the PDP with the option
+`facts_via_pdp` have the limit `api_timeout`, because the PDP sends them on to the API.
+`permitio:with_timeout/2` returns a view with another limit for both:
 
 ```erlang
 Quick = permitio:with_timeout(Client, 500),
