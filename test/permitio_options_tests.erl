@@ -158,7 +158,11 @@ writes_a_time_in_seconds_that_include_it_test_() ->
             %% The API ignores both times if one of them is 0.
             {"start of 1970", 0, ~"1", ~"1"},
             {"before 1970", ~"1969-12-31T23:59:59.5Z", ~"1", ~"1"},
-            {"negative seconds", -5, ~"1", ~"1"}
+            {"negative seconds", -5, ~"1", ~"1"},
+            {"start of the year 0 in the east", ~"0000-01-01T00:00:00+02:00", ~"1", ~"1"},
+            {"end of the year 9999", ~"9999-12-31T23:59:59Z", ~"253402300799", ~"253402300799"},
+            {"end of the year 9999 in the west", ~"9999-12-31T23:59:59.5-05:00", ~"253402318799",
+                ~"253402318800"}
         ]
     ].
 
@@ -203,7 +207,9 @@ times_can_be_compared_test() ->
     Nanoseconds = fun(Time) -> permitio_options:nanoseconds(Time, ~"a") end,
     ?assertEqual(?SECONDS * 1_000_000_000, Nanoseconds(?SECONDS)),
     ?assertEqual(Nanoseconds(?SECONDS), Nanoseconds(?TIME)),
-    ?assertEqual(Nanoseconds(?TIME) + 1000, Nanoseconds(~"2026-01-02T03:04:05.000001Z")).
+    ?assertEqual(Nanoseconds(?TIME) + 1000, Nanoseconds(~"2026-01-02T03:04:05.000001Z")),
+    ?assertEqual(Nanoseconds(?TIME) + 1, Nanoseconds(~"2026-01-02T03:04:05.000000001Z")),
+    ?assertEqual(-1_750_000_000, Nanoseconds(~"1969-12-31T23:59:58.25Z")).
 
 %%% Attributes
 

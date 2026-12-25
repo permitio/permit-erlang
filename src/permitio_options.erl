@@ -32,6 +32,8 @@
 
 -define(LONGEST_WAIT, 60000).
 -define(NANOSECONDS, 1_000_000_000).
+%% Seconds from the year 0 to 1970, as `calendar` counts them.
+-define(EPOCH, 62167219200).
 
 %% The parameters in the order of the table, and the time that the API may wait.
 %% Throws {invalid_argument, Text}.
@@ -129,22 +131,34 @@ nanoseconds(Seconds, _) when is_integer(Seconds) ->
     Seconds * ?NANOSECONDS;
 nanoseconds(Time, Name) ->
     Text = permitio_codec:text(Time, Name),
-    is_time(Text) orelse
-        permitio_codec:refuse(Name, ~"must be a time such as 2026-01-02T03:04:05Z, or seconds"),
-    calendar:rfc3339_to_system_time(binary_to_list(Text), [{unit, nanosecond}]).
-
-%% What `calendar` makes of a day, an hour or a zone that does not exist depends on the version of
-%% OTP.
-is_time(Text) ->
+    %% calendar:rfc3339_to_system_time/2 fails for a time that is not in the years 0 to 9999 of UTC.
+    %% What it makes of a day or a zone that does not exist, and of a part of a second before 1970,
+    %% depends on the version of OTP.
     Pattern =
-        "^(\\d{4})-(\\d\\d)-(\\d\\d)[Tt ](?:[01]\\d|2[0-3]):[0-5]\\d:[0-5]\\d(?:\\.\\d{1,9})?"
-        "(?:[Zz]|[+-](?:[01]\\d|2[0-3]):[0-5]\\d)$",
-    case re:run(Text, Pattern, [dollar_endonly, {capture, all_but_first, binary}]) of
-        {match, Date} ->
-            calendar:valid_date(list_to_tuple([binary_to_integer(Part) || Part <- Date]));
-        nomatch ->
-            false
+        "^(\\d{4})-(\\d\\d)-(\\d\\d)[Tt ]([01]\\d|2[0-3]):([0-5]\\d):([0-5]\\d)(?:\\.(\\d{1,9}))?"
+        "(?:[Zz]|([+-](?:[01]\\d|2[0-3]):[0-5]\\d))$",
+    maybe
+        {match, [Fraction, Zone | Parts]} ?=
+            re:run(Text, Pattern, [dollar_endonly, {capture, [7, 8, 1, 2, 3, 4, 5, 6], binary}]),
+        [Year, Month, Day, Hour, Minute, Second] = [binary_to_integer(Part) || Part <- Parts],
+        Date = {Year, Month, Day},
+        true ?= calendar:valid_date(Date),
+        Local = calendar:datetime_to_gregorian_seconds({Date, {Hour, Minute, Second}}),
+        (Local - ?EPOCH - offset(Zone)) * ?NANOSECONDS + fraction_of_a_second(Fraction)
+    else
+        _ -> permitio_codec:refuse(Name, ~"must be a time such as 2026-01-02T03:04:05Z, or seconds")
     end.
+
+%% How many seconds the clock of a zone is ahead of UTC.
+offset(<<>>) ->
+    0;
+offset(<<$-, Behind/binary>>) ->
+    -offset(<<$+, Behind/binary>>);
+offset(<<$+, Hours:2/binary, $:, Minutes:2/binary>>) ->
+    (binary_to_integer(Hours) * 60 + binary_to_integer(Minutes)) * 60.
+
+fraction_of_a_second(Digits) ->
+    binary_to_integer(<<Digits/binary, (binary:copy(~"0", 9 - byte_size(Digits)))/binary>>).
 
 %% The API compares the texts of the values. It writes a number as Python does.
 attributes(Attributes, Path) when is_map(Attributes), map_size(Attributes) > 0 ->

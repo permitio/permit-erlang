@@ -126,6 +126,26 @@ a_range_can_have_one_end_or_one_moment_test() ->
         )
     end).
 
+a_range_can_end_with_the_year_9999_in_every_zone_test() ->
+    permitio_fixture:run([audit_logs([]), audit_logs([])], fun(Client, Stub) ->
+        End = ~"9999-12-31T23:59:59-05:00",
+        {ok, _} = permitio_audit_logs:list(Client, #{timestamp_to => End}),
+        Range = #{timestamp_from => ~"2026-01-01T00:00:00Z", timestamp_to => End},
+        ?assertEqual(done, permitio_pages:next(permitio_audit_logs:all(Client, Range))),
+        ?assertEqual(
+            [
+                {~"GET", ~"/v2/pdps/p/e/audit_logs?timestamp_to=253402318799&page=1", none},
+                {
+                    ~"GET",
+                    <<"/v2/pdps/p/e/audit_logs?timestamp_from=1767225600",
+                        "&timestamp_to=253402318799&page=1&per_page=100">>,
+                    none
+                }
+            ],
+            permitio_fixture:sent(Stub)
+        )
+    end).
+
 %% What is refused, before a request is sent
 
 refuses_test_() ->
