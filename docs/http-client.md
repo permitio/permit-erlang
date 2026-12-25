@@ -79,6 +79,9 @@ The client sends a request again only if that is safe for the operation:
   twice as long before each further one, but never more than `max_backoff`.
 - An error of the kind `connection` or `timeout` does not say whether the server did the work. If a
   `create` fails like that, look whether the object exists before you create it again.
+- A server that refuses a very large request may close the connection before it has read all of it.
+  Its status can then be lost, and the error has the kind `connection`. So split a list with many
+  thousands of checks into several calls.
 
 ## Proxies
 
