@@ -25,6 +25,7 @@ case "$1 $2" in
 'api '*) answer=$FOLDER/answers/\${2//[^a-z0-9]/_} ;;
 'release create')
   cat >"$FOLDER/notes"
+  if [[ -n \${REFUSED-} ]]; then exit 1; fi
   if [[ -n \${CREATED-} ]]; then
     printf '[{"ref": "refs/tags/%s", "object": {"sha": "%s"}}]' "$3" "$CREATED" >"$FOLDER/tags"
     cp "$FOLDER/tags" "$FOLDER/answers/"*matching_refs*
@@ -382,6 +383,13 @@ test('a second run finds the release, and a tag of another commit is refused', (
   const wrong = project(context, { [tags]: [] }).run('tag-release.sh', { CREATED: OTHER });
   assert.equal(wrong.status, 1);
   assert.match(wrong.stdout, /not at the commit/u);
+});
+
+test('a release that GitHub refuses fails, and names the guide', (context) => {
+  const { run } = project(context, { 'git/matching-refs/tags/1.2.0': [] });
+  const refused = run('tag-release.sh', { REFUSED: 'yes', CREATED: HERE });
+  assert.equal(refused.status, 1);
+  assert.match(refused.stdout, /did not create the release 1\.2\.0.* See PUBLISHING\.md/u);
 });
 
 interface Job {

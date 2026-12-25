@@ -16,8 +16,12 @@ if ! gh release view "$VERSION" --repo "$GITHUB_REPOSITORY" >/dev/null; then
   notes=$(bash "$scripts/release-notes.sh" "$VERSION")
   marks=()
   if [[ $VERSION == *-* ]]; then marks=(--prerelease); fi
-  gh release create "$VERSION" "release/permitio-$VERSION.tar" --repo "$GITHUB_REPOSITORY" \
-    --target "$GITHUB_SHA" --title "$VERSION" --notes-file - ${marks[@]+"${marks[@]}"} <<<"$notes"
+  if ! gh release create "$VERSION" "release/permitio-$VERSION.tar" --repo "$GITHUB_REPOSITORY" \
+    --target "$GITHUB_SHA" --title "$VERSION" --notes-file - ${marks[@]+"${marks[@]}"} \
+    <<<"$notes"; then
+    fail "GitHub did not create the release $VERSION. A person has to do it if a workflow on main \
+differs from the one of this commit. See PUBLISHING.md."
+  fi
 fi
 if [[ $(bash "$scripts/release-tag.sh") != "$GITHUB_SHA" ]]; then
   fail "The tag $VERSION is not at the commit $GITHUB_SHA."

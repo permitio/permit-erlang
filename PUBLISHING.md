@@ -65,7 +65,9 @@ gh workflow run release.yml --repo permitio/permit-erlang --ref main -f version=
 | `tag` | Signs where the package comes from, and creates the tag and the GitHub release with the notes and the package |
 | `notify` | Posts the result to Slack |
 
-The tag comes last, because the approval on hex.pm can be refused or expire.
+The tag comes last, because the approval on hex.pm can be refused or expire. Until then, do not merge
+a change of `.github/workflows`, or you have to [create the release
+yourself](#create-the-release-yourself).
 
 ## If a release fails
 
@@ -80,7 +82,31 @@ replaces a package.
 | `publish`, because someone refused the version on hex.pm | Find the reason, and start a new run with a new commit. |
 | `verify` does not find the version or its docs | Look at the [package][hex]. If they are there, run the failed jobs again. |
 | `verify` finds another package | Do not announce the version. Find the reason, and release a new version. |
-| `tag` | The version is out and good. Run the failed jobs again. |
+| `tag` | The version is out and good. Run the failed jobs again. If a workflow on `main` has changed since the released commit, [create the release yourself](#create-the-release-yourself) first. |
+
+### Create the release yourself
+
+GitHub does not let a workflow create the release of a commit whose files in `.github/workflows`
+differ from those on `main`. A maintainer can create it. In a clean checkout of the released commit,
+get the package of the run, and compare its SHA-256 with the one in the summary of the run:
+
+```sh
+gh run download <number of the run> --repo permitio/permit-erlang --name release --dir release
+sha256sum release/permitio-1.1.0.tar
+```
+
+Then create the tag and the release as the workflow does:
+
+```sh
+gh auth refresh --scopes workflow
+export VERSION=1.1.0 GITHUB_REPOSITORY=permitio/permit-erlang
+export GITHUB_SHA="$(git rev-parse HEAD)"
+bash .github/scripts/tag-release.sh
+```
+
+Run the failed jobs again after that. `tag` signs the package, and finds the release.
+
+### Withdraw a version
 
 To withdraw a version within one hour after its publication, or within 24 hours after the first
 version of all:
