@@ -12,12 +12,13 @@
 
 sends_only_the_headers_that_it_needs_test_() ->
     Otp = list_to_binary(erlang:system_info(otp_release)),
+    Version = permitio_config:version(),
     Always = [
         {~"Accept", ~"application/json"},
         {~"Authorization", <<"Bearer ", ?KEY/binary>>},
-        {~"User-Agent", <<"permit-erlang/1.0.0 (OTP ", Otp/binary, ")">>},
+        {~"User-Agent", <<"permit-erlang/", Version/binary, " (OTP ", Otp/binary, ")">>},
         {~"X-Permit-SDK-Language", ~"erlang"},
-        {~"X-Permit-SDK-Version", ~"erlang:1.0.0"}
+        {~"X-Permit-SDK-Version", <<"erlang:", Version/binary>>}
     ],
     Empty = [{~"Content-Length", ~"0"}],
     Json = [{~"Content-Length", ~"10"}, {~"Content-Type", ~"application/json"}],
