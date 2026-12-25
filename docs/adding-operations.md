@@ -20,7 +20,7 @@ The entry gives the names: `service` is the module, `method` is the function, bo
 The options of `list/2` and `all/2`. All can be left out.
 
 - `search`: only users whose key, email, first name or last name has this text, in upper or lower
-  case. An empty text finds all.
+  case.
 - `role`: only users who have this role in a tenant, as its key or ID. Roles on resource instances
   do not count. An empty text finds the users who have no role at all, also none on a resource
   instance.
@@ -38,7 +38,7 @@ The options of `list/2` and `all/2`. All can be left out.
 }.
 
 -define(FILTERS, [
-    {search, any_text},
+    {search, text},
     {role, any_text},
     {include_resource_instance_roles, flag}
 ]).
@@ -152,11 +152,11 @@ an error map. The type `request()` in `src/permitio_call.erl` lists all that a d
   `permitio_codec:refuse/2` what `refuses` of the entry lists.
 - **Reply.** The type of the value, or a function that makes it from the JSON, and from the status
   if it takes two arguments. Without `reply` the function returns `ok`.
-- **Options.** One table with a line for each row of `query` whose `source` is `filter`. If
-  `refuses` has `blank`, the kind is `text`, or `texts` for several values. Otherwise it is
-  `any_text` or `any_texts`. An option that is not in the table is refused, and so are `null` and an
-  empty list: a filter that is empty by accident would return everything. A type such as
-  `list_options()` describes the map.
+- **Options.** One table with a line for each row of `query` whose `source` is `filter`. The kind of
+  a text is `text`, or `texts` for several values. An option that is not in the table is refused,
+  and so are `null`, a blank text and an empty list: a filter that is empty by accident would return
+  everything. Only the `role` of users has the kind `any_text`, because an empty text finds those
+  without a role. A type such as `list_options()` describes the map.
 - **Lists.** Offer `list` with `permitio_call:page/2`, which returns one page, and `all` with
   `permitio_call:all/2`, which returns an iterator. Both add `page` and `per_page` to the table. If
   the largest page is not 100, give it as `max_per_page`. An iterator ends at the first empty page,
@@ -189,6 +189,11 @@ python3 api-specs/kit.py models
 Two changes of `ir.json` break the code of users, so they wait for the next major version, with an
 entry in `MIGRATION.md`: a field of a reply that becomes `secret` or `redacted`, because it is then
 a function, and a field that gets or loses `clears`, because `null` then does something else.
+
+If `refuses` of a field has `blank`, the codec refuses a blank text and names the field. The emitter
+stops at any other rule that it does not know. `_NULL_IF_LEFT_OUT` in `api-specs/emitter.py` names
+the fields that the API requires but that cannot be `null` in a map: the SDK sends `null` only if
+the caller leaves the field out, because a `null` by accident would make a role wider.
 
 ## Facts
 

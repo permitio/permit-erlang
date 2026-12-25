@@ -89,7 +89,7 @@ If your list can be empty, decide first what that means.
 | 429 | `rate_limited` | yes |
 | 500, 502, 503, 504 | `server` | yes |
 | Any other status | `api`, or `server` from 500 | no |
-| No reply | `connection` | yes |
+| No reply | `connection` | yes, except if a proxy asks for a login |
 | No complete reply in time | `timeout` | |
 
 A decision changes nothing, so its POST is safe to send again. All attempts share the time limit of

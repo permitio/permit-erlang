@@ -32,7 +32,8 @@ client again after a crash, and a client with a name has the same name then.
 - **At most 64 MiB for a successful reply.** A longer one is an error of the kind
   `unexpected_response`. The whole reply is read before the call returns, and as Erlang terms it
   needs several times its size in the memory of your process. Read long lists in pages.
-- **No compression**, so the limit counts the bytes that your application gets.
+- **At most 64 KiB for the headers of a reply.** With more, the error is of the same kind.
+- **No compression**, so the limits count the bytes that your application gets.
 - **No redirects.** A redirect is an error of the kind `unexpected_response`, so the API key goes
   only to the URLs in your settings.
 - **Numbers are exact.** An integer in a reply keeps all its digits.
@@ -100,7 +101,8 @@ The client uses a proxy only if you name one, for each of the two servers:
 ```
 
 - The environment variables `https_proxy` and `no_proxy` are not read.
-- The URL of the proxy has the form `http://host:port`. A proxy that needs a login is not supported.
+- The URL of the proxy has the form `http://host:port`. A proxy that needs a login is not supported:
+  the call returns an error of the kind `connection` at once, and does not try again.
 - `api_proxy` needs an `api_url` with `https:` and a host name, and `pdp_proxy` the same for
   `pdp_url`. The proxy passes the TLS connection on, so it never sees the API key. With an `http:`
   URL it would, so the client does not start with these settings.

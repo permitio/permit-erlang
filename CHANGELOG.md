@@ -27,13 +27,15 @@ describes each change that it has to make.
   update tells `null` from a field that you leave out. `list` returns one page, and `permitio_pages`
   reads all pages.
 - Every call returns `{ok, Result}`, `ok` or `{error, Error}`. The kind of the error is an atom, such
-  as `not_found`. A wrong argument is an error too, and nothing is sent.
+  as `not_found`. A wrong argument is an error too, such as a blank key, a blank filter or a blank
+  tenant of a role, and nothing is sent.
 - Each call has one time limit for all its attempts, 30 seconds by default. The SDK sends a request
   again only where that is safe. See [the HTTP
   client](https://github.com/permitio/permit-erlang/blob/main/docs/http-client.md).
 - `facts_via_pdp` sends users, tenants, role assignments, resource instances and relationship tuples
   through the PDP container, and `wait_for_sync` asks it to wait until a change reaches it.
 - Personal data and secrets in a reply are functions, so no print shows them.
-  `permitio:reveal/1` opens them. Errors and reports of the `logger` hold no API key.
+  `permitio:reveal/1` opens them, and a request takes them as they are, also as the user of a check.
+  Errors and reports of the `logger` hold no API key.
 
 [releases]: https://github.com/permitio/permit-erlang/releases

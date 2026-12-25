@@ -296,7 +296,10 @@ repeat a value that you sent, such as an email:
 | `closed` | The client is not running, or was stopped during the call |
 
 An error reply also has `status`, and `code`, `detail`, `request_id` and `additional_info` if the
-server sent them. A later version can add a kind, so end each `case` with a clause for the others:
+server sent them. If the API refuses to approve an invite with status 400, `detail`, `fields` and
+`additional_info` are [hidden values](#hidden-values), because they can have personal data.
+
+A later version can add a kind, so end each `case` with a clause for the others:
 
 ```erlang
 case permitio_users:update(my_permit, UserId, #{first_name => ~"Ann"}) of
@@ -483,8 +486,8 @@ Level = maps:get(~"level", Attributes, 0).
 | Credentials: API keys, proxy configs and the login to Permit Elements | `secret`, `token`, `elements_token`, `redirect_url` |
 
 - Keys are not hidden, so use keys that say nothing about a person.
-- A hidden value can go into a request as it is. As the user of a check, it has to be in a map, such
-  as `#{key => Email}`.
+- A hidden value can go into a request as it is, also as the user of a check:
+  `permitio:check(my_permit, Email, ~"read", ~"document")`. No error of the check shows it.
 - Don't store a hidden value, and don't send it to another node. Store what `permitio:reveal/1`
   returns.
 - The attributes of tenants and objects in the replies of the PDP are hidden too, as are `context`
@@ -680,7 +683,8 @@ end
   is refused, but attributes and contexts can have both.
 - **A field without a value is `:null`**, which also counts as true in an `if`, so match on it.
   `nil` is an error in a request.
-- **Read a hidden value** with a dot: `user.email.()`. `:permitio.reveal(user)` opens all of them.
+- **Read a hidden value** with a dot: `user.email.()`. `:permitio.reveal(user)` opens all of them. A
+  request takes it as it is: `:permitio.check(:my_permit, user.email, "read", "document")`.
 
 ## Tests of your application
 
