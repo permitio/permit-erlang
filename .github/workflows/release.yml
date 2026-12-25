@@ -1,0 +1,230 @@
+name: Release
+
+# Nobody can replace a version on Hex after its first hour, so a person approves it before. See
+# PUBLISHING.md.
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: The version, such as 1.2.3 or 1.2.3-rc.1
+        type: string
+        required: true
+      publish:
+        description: Publish it after an approval. Without this, the run is a rehearsal.
+        type: boolean
+        default: false
+
+run-name: ${{ inputs.publish && 'Release' || 'Rehearse' }} ${{ inputs.version }}
+
+permissions:
+  contents: read
+
+# One release at a time. A rehearsal shares nothing with a release, so it never waits for one.
+concurrency:
+  group: ${{ inputs.publish && 'release' || github.run_id }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash --noprofile --norc -euo pipefail {0}
+
+env:
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  validate:
+    name: Check the version, the changelog, CI and the environment
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check that this commit can be released
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/check-release.sh
+      - name: Check that a release needs an approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/check-environment.sh
+
+  package:
+    name: Build and test the package and its docs
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    outputs:
+      digest: ${{ steps.prepare.outputs.digest }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          otp-version: '28.5.0.10'
+          elixir-version: '1.20.5'
+          rebar3-version: '3.28.1'
+          version-type: strict
+      - name: Build the package and its docs, and use the package
+        id: prepare
+        run: bash .github/scripts/prepare-release.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: release
+          path: release
+          if-no-files-found: error
+          # A failed job of the release can run again this long.
+          retention-days: 30
+
+  publish:
+    name: Publish the package and its docs on Hex
+    needs: [validate, package]
+    if: inputs.publish
+    runs-on: ubuntu-24.04
+    # Hex waits for a second approval on hex.pm. See PUBLISHING.md.
+    timeout-minutes: 180
+    # A person approves this job. Hex trusts only this environment of this workflow.
+    environment: hex
+    permissions:
+      actions: read
+      checks: read
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # A rerun of this job alone skips `validate`, and a setting may have changed since.
+      - name: Check that this job needed an approval
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/check-environment.sh
+      - name: Check again that this commit can be released
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/check-release.sh
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          otp-version: '28.5.0.10'
+          rebar3-version: '3.28.1'
+          version-type: strict
+      # ExDoc does not run in this job, which can publish.
+      - name: Get the tested docs
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+      - name: Publish the package and its docs
+        env:
+          DIGEST: ${{ needs.package.outputs.digest }}
+        run: bash .github/scripts/publish-package.sh
+
+  verify:
+    name: Install the published package
+    needs: [package, publish]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: erlef/setup-beam@54075bcc5e249e4758d363f27d099f55d843f124 # v1.24.1
+        with:
+          otp-version: '28.5.0.10'
+          elixir-version: '1.20.5'
+          rebar3-version: '3.28.1'
+          version-type: strict
+      - name: Install the package from Hex and use it
+        env:
+          DIGEST: ${{ needs.package.outputs.digest }}
+        run: bash .github/scripts/verify-package.sh
+
+  tag:
+    name: Create the tag and the release
+    needs: [package, verify]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      attestations: write
+      contents: write
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Get the published package
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: release
+          path: release
+      - name: Check that this is the published package
+        env:
+          DIGEST: ${{ needs.package.outputs.digest }}
+        run: sha256sum --check - <<<"$DIGEST  release/permitio-$VERSION.tar"
+      - name: Sign where the package comes from
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
+        with:
+          subject-path: release/permitio-*.tar
+      - name: Create the tag and the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash .github/scripts/tag-release.sh
+
+  notify:
+    name: Notify Slack
+    needs: [validate, package, publish, verify, tag]
+    if: ${{ always() && inputs.publish }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions: {}
+    steps:
+      - name: Post the result of the release to Slack
+        id: post
+        if: ${{ always() }}
+        uses: permitio/actions/slack-notify@6b18f2be28883bd66ee2efdf44cdf98fa789cc4d # v1.0.0
+        with:
+          webhook-url: ${{ secrets.PERMITIO_RND_SLACK_WEBHOOK_URL }}
+          message: release
+          needs: ${{ toJSON(needs) }}
+          config: |
+            {
+              "name": "permitio",
+              "registry": "[Hex](https://hex.pm/packages/permitio/{release.version})",
+              "tag": "{github.event.inputs.version}",
+              "tag-pattern": "(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)(-rc\\.[1-9][0-9]*)?",
+              "publish-job": "publish",
+              "jobs": [
+                { "job": "validate", "title": "Check the version, the changelog, CI and the environment" },
+                { "job": "package", "title": "Build and test the package and its docs" },
+                {
+                  "job": "publish",
+                  "title": "Publish the package and its docs on Hex",
+                  "when-failed": "Look at [Hex](https://hex.pm/packages/permitio) before you try again."
+                },
+                {
+                  "job": "verify",
+                  "title": "Install the published package",
+                  "when-failed": "Look at [Hex](https://hex.pm/packages/permitio) before anyone uses this version."
+                },
+                { "job": "tag", "title": "Create the tag and the release" }
+              ]
+            }
+      # The action did not start, so nothing was posted. See the last step of security.yml.
+      - name: Post that the message was not posted
+        if: ${{ always() && steps.post.outputs.outcome == '' }}
+        env:
+          WEBHOOK: ${{ secrets.PERMITIO_RND_SLACK_WEBHOOK_URL }}
+          RUN: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TEXT: >-
+            :rotating_light: permitio/permit-erlang: a release could not post its result. Look at Hex
+            before you try again.
+        run: |
+          jq -n --arg text "$TEXT <$RUN|View the run>" '{text: $text}' |
+            curl --fail --silent --show-error --proto '=https' --max-time 10 --retry 2 \
+              --header 'Content-Type: application/json' --data-binary @- \
+              --config <(printf 'url = "%s"\n' "$WEBHOOK") >/dev/null
