@@ -262,7 +262,7 @@ a_number_that_the_api_stores_fits_into_64_bits_test_() ->
         ?_assertMatch(
             #{~"attributes" := #{~"a" := [Fits]}}, written(user_create, Attributes(Fits))
         )
-     || Fits <- [-(1 bsl 63), 1 bsl 64 - 1, 1.8e19, -9.2e18]
+     || Fits <- [-(1 bsl 63), 1 bsl 64 - 1, 18446744073709549568.0, -9223372036854774784.0]
     ] ++
         [
             ?_test(
@@ -272,7 +272,7 @@ a_number_that_the_api_stores_fits_into_64_bits_test_() ->
                     ~"user.attributes has a number that does not fit into 64 bits. Send it as text"
                 )
             )
-         || Large <- [-(1 bsl 63) - 1, 1 bsl 64, 1.9e19, -9.3e18]
+         || Large <- [-(1 bsl 63) - 1, 1 bsl 64, 18446744073709551616.0, -9223372036854775808.0]
         ].
 
 a_number_in_a_check_has_any_size_test() ->

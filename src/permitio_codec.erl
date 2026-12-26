@@ -101,9 +101,11 @@ free(Value, Path, {Level, _}) when Level > ?MAX_LEVELS, is_list(Value) orelse is
     refuse(Path, [~"has more than ", integer_to_binary(?MAX_LEVELS), ~" levels of lists and maps"]);
 free(Value, _, _) when is_boolean(Value); Value =:= null ->
     Value;
-%% The API stores the integers of 64 bits, signed or unsigned.
+%% The API stores the integers of 64 bits, signed or unsigned. JSON has the float -2^63 with fewer
+%% digits, as -9.223372036854776e18, and that is less than -2^63.
 free(Value, Path, {_, stored}) when
     is_number(Value), Value < -(1 bsl 63);
+    is_float(Value), Value =< -(1 bsl 63);
     is_number(Value), Value >= 1 bsl 64
 ->
     refuse(Path, ~"has a number that does not fit into 64 bits. Send it as text");
