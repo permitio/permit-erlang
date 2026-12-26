@@ -165,14 +165,27 @@ look_up_scope(Client, Settings, Deadline) ->
     end.
 
 read_scope(#{~"organization_id" := Organization} = Json) when is_binary(Organization) ->
-    #{project => part(~"project_id", Json), environment => part(~"environment_id", Json)};
+    Project = part(~"project_id", Json),
+    Environment = part(~"environment_id", Json),
+    Project =/= null orelse Environment =:= null orelse
+        permitio_codec:unexpected(~"project_id", ~"is not there, but environment_id is"),
+    #{project => Project, environment => Environment};
 read_scope(_) ->
     permitio_codec:unexpected(~"organization_id", ~"is not there as text").
 
 part(Name, Json) ->
     case maps:get(Name, Json, null) of
-        Part when is_binary(Part); Part =:= null -> Part;
+        null -> null;
+        Part when is_binary(Part) -> path_part(Name, Part);
         _ -> permitio_codec:unexpected(Name, ~"is not text")
+    end.
+
+%% A key that no path can have is a mistake of the reply, and not of the caller.
+path_part(Name, Part) ->
+    try
+        permitio_url:check(Name, Part, strict)
+    catch
+        throw:{invalid_argument, Text} -> throw({unexpected_response, Text})
     end.
 
 %% A crash in the function of the caller changes no result.

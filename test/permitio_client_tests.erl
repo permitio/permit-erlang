@@ -522,9 +522,21 @@ refuses_a_wrong_reply_with_the_scope_test_() ->
             {[], ~"organization_id is not there as text"},
             {#{organization_id => 1}, ~"organization_id is not there as text"},
             {#{organization_id => ~"o", project_id => 1}, ~"project_id is not text"},
-            {#{organization_id => ~"o", environment_id => [~"e"]}, ~"environment_id is not text"}
+            {#{organization_id => ~"o", environment_id => [~"e"]}, ~"environment_id is not text"},
+            {maps:remove(project_id, ?SCOPE), ~"project_id is not there, but environment_id is"},
+            {maps:put(project_id, null, ?SCOPE), ~"project_id is not there, but environment_id is"},
+            {maps:put(project_id, ~"", ?SCOPE), ~"project_id is blank"},
+            {maps:put(environment_id, ~" ", ?SCOPE), ~"environment_id is blank"},
+            {maps:put(project_id, ~"a/b", ?SCOPE), ~"project_id has a slash"}
         ]
     ].
+
+does_not_keep_a_scope_that_no_call_can_use_test() ->
+    Plan = [{reply, 200, maps:put(project_id, null, ?SCOPE)}, {reply, 200, ?SCOPE}, reply()],
+    permitio_fixture:run(#{scope => unset}, Plan, fun(Client, _) ->
+        ?assertMatch({error, #{kind := unexpected_response}}, get_user(Client)),
+        ?assertMatch({ok, _}, get_user(Client))
+    end).
 
 does_not_keep_a_failed_lookup_test() ->
     Plan = [{reply, 401, #{error_code => ~"BAD"}}, {reply, 200, ?SCOPE}, reply()],
