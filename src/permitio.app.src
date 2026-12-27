@@ -1,6 +1,6 @@
 {application, permitio, [
     {description, "The Permit.io SDK for Erlang: permission checks and the management API"},
-    {vsn, "1.0.0"},
+    {vsn, "1.0.0-rc.1"},
     {registered, []},
     {applications, [kernel, stdlib, public_key, ssl]},
     {licenses, ["Apache-2.0"]},
