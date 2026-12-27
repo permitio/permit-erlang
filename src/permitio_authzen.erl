@@ -172,7 +172,11 @@ when
 search_subjects(Client, SubjectType, Action, Resource) ->
     search_subjects(Client, SubjectType, Action, Resource, #{}).
 
--doc "As `search_subjects/4`, with a context that the policy can read.".
+-doc """
+As `search_subjects/4`, with a context for the PDP, such as
+`#{enable_abac_authorized_users => true}`. Attribute-based rules are decided without it, see
+[Decisions](decisions.md#what-the-pdp-leaves-out).
+""".
 -spec search_subjects(permitio:client(), SubjectType, Action, resource(), Options) ->
     {ok, [found()]} | {error, permitio:error()}
 when
@@ -222,7 +226,10 @@ when
 search_resources(Client, Subject, Action, ResourceType) ->
     search_resources(Client, Subject, Action, ResourceType, #{}).
 
--doc "As `search_resources/4`, with a context that the policy can read. This is not a decision.".
+-doc """
+As `search_resources/4`, with a context for the PDP. This is not a decision. Attribute-based rules
+are decided without the context, see [Decisions](decisions.md#what-the-pdp-leaves-out).
+""".
 -spec search_resources(permitio:client(), subject(), Action, ResourceType, Options) ->
     {ok, [found()]} | {error, permitio:error()}
 when
@@ -252,7 +259,10 @@ Pass a resource without a tenant here, because the PDP container can find nothin
 search_actions(Client, Subject, Resource) ->
     search_actions(Client, Subject, Resource, #{}).
 
--doc "As `search_actions/3`, with a context that the policy can read.".
+-doc """
+As `search_actions/3`, with a context for the PDP. Attribute-based rules are decided without it, see
+[Decisions](decisions.md#what-the-pdp-leaves-out).
+""".
 -spec search_actions(permitio:client(), subject(), resource(), permitio:context_options()) ->
     {ok, [binary()]} | {error, permitio:error()}.
 search_actions(Client, Subject, Resource, Options) ->

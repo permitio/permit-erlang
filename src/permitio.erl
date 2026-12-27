@@ -318,7 +318,8 @@ An option that is left out does not narrow the result, so an empty list is refus
 - `tenants`: only in these tenants.
 - `resources`: only on these objects, such as `~"document:report-7"`.
 - `resource_types`: only for these types.
-- `context`: as in `t:context_options/0`.
+- `context`: is merged as in `t:context_options/0`. `get_user_permissions/3` says what the PDP
+  reads of it.
 """.
 -type permissions_options() :: #{
     tenants => [binary()],
@@ -829,7 +830,11 @@ on that attribute can decide otherwise than in `check/5`.
 get_authorized_users(Client, Action, Resource) ->
     get_authorized_users(Client, Action, Resource, #{}).
 
--doc "As `get_authorized_users/3`, with a context that the policy can read.".
+-doc """
+As `get_authorized_users/3`, with a context for the PDP, such as
+`#{enable_abac_authorized_users => true}`. Attribute-based rules are decided without it, see
+[Decisions](decisions.md#what-the-pdp-leaves-out).
+""".
 -spec get_authorized_users(client(), Action :: binary(), resource(), context_options()) ->
     {ok, authorized_users()} | {error, error()}.
 get_authorized_users(Client, Action, Resource, Options) ->
