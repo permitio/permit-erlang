@@ -59,8 +59,9 @@ that is not cleaned, and use synthetic users in tests.
 - The package has all files of `src` and the few others that [rehearse.sh](tools/rehearse.sh) lists.
   `bash tools/rehearse.sh` builds it and uses it in the two projects of `tools/consumer`.
 - `bash tools/docs.sh` builds the pages of `permitio.hexdocs.pm` in `doc`. It fails if ExDoc warns.
-  A page can link a file of the repository only by its whole address on GitHub, unless the file is
-  a page itself. `rebar.config` lists the pages.
+  [reference.yml](.github/workflows/reference.yml) publishes the same pages on GitHub Pages. A page
+  can link a file of the repository only by its whole address on GitHub, unless the file is a page
+  itself. `rebar.config` lists the pages.
 - Leave an empty line between a `-type` and a comment below it. EDoc, which ExDoc runs first, takes
   such a comment as the text of that type and cannot read a backtick in it.
 - `rebar.config` also applies when the package is compiled in the project of a user. An option for

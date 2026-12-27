@@ -732,7 +732,8 @@ production.
 
 ## Help
 
-- The [API reference][reference] describes every module and function.
+- The [API reference][reference] describes every module and function. The docs of the newest release
+  are on [GitHub Pages][pages] too.
 - Read the [Permit documentation][docs], or [report a bug][issues]. Report a security issue
   [privately](https://github.com/permitio/permit-erlang/blob/main/SECURITY.md).
 - To change the SDK, see
@@ -744,5 +745,6 @@ Licensed under [Apache 2.0](https://github.com/permitio/permit-erlang/blob/main/
 [docs]: https://docs.permit.io/
 [hex]: https://hex.pm/packages/permitio
 [issues]: https://github.com/permitio/permit-erlang/issues
+[pages]: https://permitio.github.io/permit-erlang/
 [pdp]: https://docs.permit.io/how-to/deploy/deploy-to-production/
 [reference]: https://permitio.hexdocs.pm/
