@@ -56,7 +56,8 @@ derivation(Permit) ->
     {ok, #{role := Role, on_resource := Resource}} =
         permitio_resource_roles:create_role_derivation(Permit, ~"document", ~"editor", Rule),
     io:format("the ~ts of a ~ts can edit the documents in it~n", [Role, Resource]),
-    %% From now on, the derivation does not apply if the document has any direct role.
+    %% From now on, a user who has any direct role on a document does not get the derived role
+    %% there.
     {ok, _} = permitio_resource_roles:update_role_derivation_conditions(
         Permit, ~"document", ~"editor", #{no_direct_roles_on_object => true}
     ),
