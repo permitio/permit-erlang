@@ -1,10 +1,12 @@
 # Build output and development tools
-_build/
+_build*/
 _checkouts/
 .eunit/
 .rebar3/
 .tmp/
 .idea/
+doc/
+__pycache__/
 *.beam
 *.dump
 *.log

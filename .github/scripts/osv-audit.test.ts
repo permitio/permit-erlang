@@ -10,23 +10,17 @@ import { parseOsv } from '#ci/osv-audit.ts';
 const fixtures = join(import.meta.dirname, 'testdata', 'audit');
 const clean = JSON.parse(readFileSync(join(fixtures, 'osv-clean.json'), 'utf8'));
 const alert = JSON.parse(readFileSync(join(fixtures, 'osv-alert.json'), 'utf8'));
-function rebarLock(...packages: string[]): string {
-  const deps = packages.map((name) => `{<<"${name}">>,{pkg,<<"${name}">>,<<"1.0.0">>},0}`);
-  const checksums = (digit: string) =>
-    packages.map((name) => `{<<"${name}">>,<<"${digit.repeat(64)}">>}`).join(',');
-  return `{"1.2.0", [${deps.join(',')}]}.
-[{pkg_hash,[${checksums('A')}]},
- {pkg_hash_ext,[${checksums('B')}]}].
-`;
-}
+const inventoryOf = (...names: string[]) => ({
+  components: names.map((name) => ({ name, version: '1.0.0' })),
+});
 
-const lock = rebarLock('exampleclient');
+const inventory = inventoryOf('exampleclient');
 const [result] = alert.results;
 const [entry] = result.packages;
 
 test('clean, vulnerable and incomplete OSV reports have distinct statuses', () => {
-  assert.deepEqual(parseOsv(clean, 0, lock), []);
-  assert.deepEqual(parseOsv(alert, 1, lock), [
+  assert.deepEqual(parseOsv(clean, 0, inventory), []);
+  assert.deepEqual(parseOsv(alert, 1, inventory), [
     { name: 'exampleclient 1.0.0', severity: 'high', id: 'GHSA-demo' },
   ]);
   for (const [report, code] of [
@@ -39,14 +33,16 @@ test('clean, vulnerable and incomplete OSV reports have distinct statuses', () =
   }
 });
 
-test('compare every package version to the Hex lockfile', () => {
+test('compare every package version to the inventory', () => {
   for (const contents of [
-    '',
-    '{"1.2.0",[]}.',
-    'malformed rebar lock',
-    lock.replace('1.0.0', '1.0.1'),
-    rebarLock('extra_package'),
-    rebarLock('exampleclient', 'second_package'),
+    null,
+    {},
+    inventoryOf(),
+    { components: [{ name: 'exampleclient' }] },
+    { components: [{ name: 'exampleclient', version: '1.0.1' }] },
+    inventoryOf('extra_package'),
+    inventoryOf('exampleclient', 'second_package'),
+    inventoryOf('exampleclient', 'exampleclient'),
   ]) {
     assert.throws(() => parseOsv(clean, 0, contents), InputError);
   }
@@ -78,7 +74,9 @@ test('reject malformed reports, mismatched groups and other scan targets', () =>
   ]) {
     invalid.push({ results: [{ ...result, packages: [item] }] });
   }
-  for (const report of invalid) assert.throws(() => parseOsv(report, 1, lock), InputError);
+  for (const report of invalid) {
+    assert.throws(() => parseOsv(report, 1, inventory), InputError);
+  }
 });
 
 test('use the maximum CVSS score of each group and count aliases once', () => {
@@ -97,7 +95,7 @@ test('use the maximum CVSS score of each group and count aliases once', () => {
     data.vulnerabilities.push({ id: 'GHSA-alias' });
     data.groups[0].ids.push('GHSA-alias');
     data.groups[0].max_severity = score;
-    assert.deepEqual(parseOsv({ results: [{ ...result, packages: [data] }] }, 1, lock), [
+    assert.deepEqual(parseOsv({ results: [{ ...result, packages: [data] }] }, 1, inventory), [
       { name: 'exampleclient 1.0.0', severity: level, id: 'GHSA-demo' },
     ]);
   }
@@ -106,7 +104,7 @@ test('use the maximum CVSS score of each group and count aliases once', () => {
 test('CLI fails safely without logging report contents', (context) => {
   const cwd = mkdtempSync(join(tmpdir(), 'osv-audit-'));
   context.after(() => rmSync(cwd, { recursive: true }));
-  writeFileSync(join(cwd, 'rebar.lock'), lock);
+  writeFileSync(join(cwd, 'rebar.cdx.json'), JSON.stringify(inventory));
   for (const [file, code] of [
     ['osv-clean.json', 0],
     ['osv-alert.json', 1],
@@ -115,7 +113,12 @@ test('CLI fails safely without logging report contents', (context) => {
   ] as const) {
     const run = spawnSync(
       process.execPath,
-      [join(import.meta.dirname, 'osv-audit.ts'), join(fixtures, file), String(code)],
+      [
+        join(import.meta.dirname, 'osv-audit.ts'),
+        join(fixtures, file),
+        String(code),
+        'rebar.cdx.json',
+      ],
       { cwd, encoding: 'utf8' },
     );
     assert.equal(run.status, code, run.stderr);

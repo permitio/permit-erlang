@@ -1,6 +1,7 @@
 version: 2
 updates:
-  # Dependabot's Hex updater requires mix.exs. OSV scans rebar.lock in CI and on schedule.
+  # Dependabot's Hex updater requires mix.exs. OSV scans rebar.lock and the plugins of rebar3 in CI
+  # and on schedule.
   - package-ecosystem: npm
     directory: /
     ignore:
@@ -35,6 +36,10 @@ updates:
         patterns: ['*']
   - package-ecosystem: pre-commit
     directory: /
+    ignore:
+      # This tag in the repository of typos belongs to another package.
+      - dependency-name: 'https://github.com/crate-ci/typos'
+        versions: ['5.0.8']
     schedule: { interval: weekly, day: monday }
     cooldown: { default-days: 7 }
     open-pull-requests-limit: 5
