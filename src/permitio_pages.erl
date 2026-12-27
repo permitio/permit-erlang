@@ -17,7 +17,13 @@ own time limit. Objects that are created or deleted while you read can be missed
 -export([iterator/2]).
 -export_type([iterator/1, page/1]).
 
--doc "One page. The counts are of the whole list, and `null` where the server does not send them.".
+-doc """
+One page of a list.
+
+- `items`: the items in the order of the server. A page after the last one has none.
+- `total_count`: how many items all pages have. `null` if the server does not say it.
+- `page_count`: how many pages there are. `null` if the server does not say it.
+""".
 -type page(Item) :: #{
     items := [Item],
     total_count := non_neg_integer() | null,

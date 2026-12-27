@@ -27,7 +27,12 @@ open all of them with `permitio:reveal/1`.
 -export_type([actor/0, list_options/0]).
 
 -doc """
-The user that a call acts as, in a tenant and an Elements configuration. Each is a key or an ID.
+The user that a call acts as. Each value is a key or an ID.
+
+- `config`: the Elements configuration that the requests belong to, see
+  `m:permitio_elements_configs`.
+- `user`: the user who asks, or the reviewer.
+- `tenant`: the tenant in which the user acts.
 """.
 -type actor() :: #{config := binary(), user := binary(), tenant := binary()}.
 

@@ -383,12 +383,22 @@ class DocTest(unittest.TestCase):
             f"A rule.\n\n{note}\n\nEarly access: it can change, also in a minor release.\n\n- `x`",
         )
 
-    def test_an_enum_lists_its_values(self) -> None:
-        files = emit(enum("A", "x", "y", doc="A kind."))
+    def test_an_enum_lists_its_values_with_their_texts(self) -> None:
+        texts = {"y": "", "x": "The <first> of [[A]]"}
+        files = emit(enum("A", "y", "x", doc="A kind.", value_docs=texts))
         self.assertEqual(
             doc(files, "a"),
-            "A kind.\n\nOne of `x`, `y`. A reply can have a value that is newer than this list.",
+            "A kind.\n\n"
+            "- `y`\n"
+            "- `x`: The &lt;first&gt; of `t:permitio_models:a/0`.\n\n"
+            "A reply can have a value that is newer than this list.",
         )
+
+    def test_a_long_text_of_a_value_is_wrapped(self) -> None:
+        files = emit(enum("A", "x", value_docs={"x": "word " * 30}))
+        first, second, *_ = doc(files, "a").splitlines()
+        self.assertTrue(first.startswith("- `x`: word"))
+        self.assertTrue(second.startswith("  word"))
 
     def test_a_request_says_what_happens_without_a_field(self) -> None:
         cases: dict[str, dict[str, Any]] = {

@@ -271,7 +271,8 @@ remove_user(Client, Tenant, User) ->
 
 -doc """
 Creates tenants, at least one, as `create/2` does. If the API answers with an error, it created none
-of them.
+of them. The API limits how many one call takes, see
+[bulk limits](https://docs.permit.io/how-to/bulk-operations#bulk-limits).
 
 The kind of the error is:
 
@@ -293,7 +294,8 @@ bulk_create(Client, Tenants) ->
 
 -doc """
 Deletes tenants with all data that belongs to them. The list has their keys or IDs, at least one,
-and each tenant once.
+and each tenant once. The API limits how many one call takes, see
+[bulk limits](https://docs.permit.io/how-to/bulk-operations#bulk-limits).
 
 If one of them does not exist, the call fails and deletes none, unlike
 `permitio_users:bulk_delete/2`. The client sends the request again after a server error or a lost

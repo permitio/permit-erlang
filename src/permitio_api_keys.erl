@@ -84,7 +84,8 @@ list_request(Options) ->
     }.
 
 -doc """
-Returns an API key with its secret. The kind of the error is `not_found` if there is no such key.
+Returns an API key with its secret. `ApiKeyId` is the `id` of the key, as `list/2` returns it, and
+not the secret. The kind of the error is `not_found` if there is no such key.
 """.
 -spec get(permitio:client(), ApiKeyId :: binary()) ->
     {ok, permitio_models:api_key_read()} | {error, permitio:error()}.
@@ -135,7 +136,7 @@ create(Client, ApiKey) ->
     }).
 
 -doc """
-Deletes an API key. Every client and PDP that uses the key loses access.
+Deletes an API key, which is given by its `id`. Every client and PDP that uses the key loses access.
 
 The kind of the error is:
 
@@ -154,8 +155,8 @@ delete(Client, ApiKeyId) ->
     }).
 
 -doc """
-Gives an API key a new secret, and revokes the old one. Returns the key with its new secret. A
-client that uses the key has to be started again with the new secret.
+Gives an API key a new secret, and revokes the old one. The key is given by its `id`. Returns the
+key with its new secret. A client that uses the key has to be started again with the new secret.
 
 The request is sent only once, also if the option `max_retries` of the client allows more, because
 each rotation revokes the secret of the one before. After an error of the kind `connection`,

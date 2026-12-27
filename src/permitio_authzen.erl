@@ -27,11 +27,13 @@ The searches read every page and return all results. One time limit covers all p
 -export_type([subject/0, resource/0, evaluation/0, decision/0, found/0, metadata/0]).
 
 -doc """
-Who acts, such as `#{type => ~"user", id => ~"alice"}`. The ID can be a hidden value of a reply.
+Who acts, such as `#{type => ~"user", id => ~"alice"}`. For Permit it is a user.
 
-The PDP reads the properties `email`, `first_name` and `last_name` as those of the user, and only
-your own policy code can read them. To change the email that attribute-based rules read, update the
-user in Permit. The other properties count as the attributes of the user, for this call only.
+- `type`: the type of the subject, such as `~"user"`.
+- `id`: the key of the user in Permit. It can be a hidden value of a reply.
+- `properties`: the PDP reads `email`, `first_name` and `last_name` as those of the user, and only
+  your own policy code can read them. To change the email that attribute-based rules read, update
+  the user in Permit. The other properties count as the attributes of the user, for this call only.
 """.
 -type subject() :: #{
     type := binary(),
@@ -40,13 +42,14 @@ user in Permit. The other properties count as the attributes of the user, for th
 }.
 
 -doc """
-One object, or a whole type without `id`.
+One object, or a whole type.
 
-Name the `tenant`. Without it, the PDP container ignores the roles that the subject has in a tenant,
-and the cloud PDP decides in the tenant `default`.
-
-The properties count as the attributes of the object, for this call only. They cannot have the name
-`tenant`, because the PDP would take it for the tenant.
+- `type`: the key of the resource type, such as `~"document"`, without a colon.
+- `id`: the key of the object. Without it, the question is about the whole type.
+- `tenant`: the key of the tenant. Name it: without it, the PDP container ignores the roles that the
+  subject has in a tenant, and the cloud PDP decides in the tenant `default`.
+- `properties`: count as the attributes of the object, for this call only. They cannot have the name
+  `tenant`, because the PDP would take it for the tenant.
 """.
 -type resource() :: #{
     type := binary(),
@@ -55,7 +58,14 @@ The properties count as the attributes of the object, for this call only. They c
     properties => map() | permitio:hidden(map())
 }.
 
--doc "One question. `context` is what the policy can read, merged with the one of the client.".
+-doc """
+One question: may this subject do this action on this resource?
+
+- `subject`: who acts.
+- `action`: the key of the action, such as `~"read"`.
+- `resource`: what the subject acts on.
+- `context`: what the policy can read, merged with the one of the client.
+""".
 -type evaluation() :: #{
     subject := subject(),
     action := binary(),
@@ -63,15 +73,35 @@ The properties count as the attributes of the object, for this call only. They c
     context => map()
 }.
 
--doc "The answer to one question. `context` is what the PDP adds to it, or `null`.".
+-doc """
+The answer to one question.
+
+- `decision`: `true` if the PDP allows the action, and `false` if it denies it.
+- `context`: what the PDP adds to the decision, such as the reason, or `null`. It can change with
+  the version of the PDP, so do not decide by it.
+""".
 -type decision() :: #{decision := boolean(), context := permitio:hidden(map()) | null}.
 
 -doc """
 A subject or an object that a search found. It works as a `t:subject/0` or a `t:resource/0`.
+
+- `type`: the type of the subject, or the key of the resource type.
+- `id`: the key of the user or of the object.
+- `properties`: the attributes that the PDP knows.
 """.
 -type found() :: #{type := binary(), id := binary(), properties := permitio:hidden(map())}.
 
--doc "The addresses of the API, as the PDP writes them.".
+-doc """
+The addresses of the API, as the PDP writes them. Behind a proxy they can have another scheme or
+host than the option `pdp_url` of the client, which sends nothing to them.
+
+- `policy_decision_point`: the base URL of the PDP, with which the other URLs start.
+- `access_evaluation_endpoint`: the URL for one decision, as `evaluation/2` asks for it.
+- `access_evaluations_endpoint`: the URL for several decisions, as `evaluations/2` asks for them.
+- `search_subject_endpoint`: the URL that lists the subjects who may do an action on a resource.
+- `search_resource_endpoint`: the URL that lists the resources on which a subject has a role.
+- `search_action_endpoint`: the URL that lists what a subject may do on a resource.
+""".
 -type metadata() :: #{
     policy_decision_point := binary(),
     access_evaluation_endpoint := binary(),
@@ -130,9 +160,10 @@ evaluations(Client, Evaluations) ->
 -doc """
 Returns the subjects who may do an action on a resource.
 
-The PDP finds users, whatever the type is, and nobody for a resource without a tenant. The PDP
-container finds a user whom only an attribute-based rule allows if the context has
-`enable_abac_authorized_users` set to `true`. The cloud PDP never does.
+`SubjectType` is the type of the subjects, such as `~"user"`. The PDP finds users, whatever the type
+is, and nobody for a resource without a tenant. The PDP container finds a user whom only an
+attribute-based rule allows if the context has `enable_abac_authorized_users` set to `true`. The
+cloud PDP never does.
 """.
 -spec search_subjects(permitio:client(), SubjectType :: binary(), Action, resource()) ->
     {ok, [found()]} | {error, permitio:error()}
@@ -141,7 +172,11 @@ when
 search_subjects(Client, SubjectType, Action, Resource) ->
     search_subjects(Client, SubjectType, Action, Resource, #{}).
 
--doc "As `search_subjects/4`, with a context that the policy can read.".
+-doc """
+As `search_subjects/4`, with a context for the PDP, such as
+`#{enable_abac_authorized_users => true}`. Attribute-based rules are decided without it, see
+[Decisions](decisions.md#what-the-pdp-leaves-out).
+""".
 -spec search_subjects(permitio:client(), SubjectType, Action, resource(), Options) ->
     {ok, [found()]} | {error, permitio:error()}
 when
@@ -191,7 +226,10 @@ when
 search_resources(Client, Subject, Action, ResourceType) ->
     search_resources(Client, Subject, Action, ResourceType, #{}).
 
--doc "As `search_resources/4`, with a context that the policy can read. This is not a decision.".
+-doc """
+As `search_resources/4`, with a context for the PDP. This is not a decision. Attribute-based rules
+are decided without the context, see [Decisions](decisions.md#what-the-pdp-leaves-out).
+""".
 -spec search_resources(permitio:client(), subject(), Action, ResourceType, Options) ->
     {ok, [found()]} | {error, permitio:error()}
 when
@@ -221,7 +259,10 @@ Pass a resource without a tenant here, because the PDP container can find nothin
 search_actions(Client, Subject, Resource) ->
     search_actions(Client, Subject, Resource, #{}).
 
--doc "As `search_actions/3`, with a context that the policy can read.".
+-doc """
+As `search_actions/3`, with a context for the PDP. Attribute-based rules are decided without it, see
+[Decisions](decisions.md#what-the-pdp-leaves-out).
+""".
 -spec search_actions(permitio:client(), subject(), resource(), permitio:context_options()) ->
     {ok, [binary()]} | {error, permitio:error()}.
 search_actions(Client, Subject, Resource, Options) ->

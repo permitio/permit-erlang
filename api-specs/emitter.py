@@ -28,6 +28,7 @@ A field of the type `t:permitio:hidden/1` holds a credential or personal data: c
 or open the whole reply with `permitio:reveal/1`.\
 """
 _MISSING_IN_A_REPLY = "In a reply too, a field with `=>` is not in the map if it has no value."
+_NEWER_IN_A_REPLY = "A reply can have a value that is newer than this list."
 # The type in Erlang, and the one in the tables.
 _SCALARS = {
     "string": ("binary()", "string"),
@@ -178,9 +179,10 @@ def _types_module(models: list[dict[str, Any]], texts: _Texts) -> str:
 
 
 def _enum(model: dict[str, Any], texts: _Texts) -> str:
-    values = ", ".join(f"`{value}`" for value in model["values"])
-    known = f"One of {values}. A reply can have a value that is newer than this list."
-    lines = [*_wrapped(texts.markdown(model["doc"])), "", *_wrapped(known)]
+    lines = [*_wrapped(texts.markdown(model["doc"])), ""]
+    for value in model["values"]:
+        lines += _entry(value, model["value_docs"][value], [], texts)
+    lines += ["", _NEWER_IN_A_REPLY]
     return f"{_doc(lines)}\n-type {_atom(_snake(model['name']))}() :: binary()."
 
 
@@ -223,13 +225,18 @@ def _wrapped(text: str, indent: str = "") -> list[str]:
 
 
 def _field_doc(field: dict[str, Any], model: dict[str, Any], texts: _Texts) -> list[str]:
-    notes = [texts.markdown(field["doc"]).strip()] if field["doc"] else []
+    is_sent = model["direction"] != "reply"
+    more = _notes_for_a_caller(field, model["name"], texts) if is_sent else []
+    return _entry(field["sdk_name"], field["doc"], more, texts)
+
+
+def _entry(name: str, doc: str, more: list[str], texts: _Texts) -> list[str]:
+    """Returns an entry of a list: a name, its text of the IR if there is one, and other notes."""
+    notes = [texts.markdown(doc).strip()] if doc else []
     if notes and notes[0][-1] not in ".:!?":
         notes[0] += "."
-    if model["direction"] != "reply":
-        notes += _notes_for_a_caller(field, model["name"], texts)
-    text = " ".join([f"`{field['sdk_name']}`" + (":" if notes else ""), *notes])
-    lines = _wrapped(text, "  ")
+    notes += more
+    lines = _wrapped(" ".join([f"`{name}`" + (":" if notes else ""), *notes]), "  ")
     return [f"- {lines[0].lstrip()}", *lines[1:]]
 
 

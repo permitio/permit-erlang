@@ -58,7 +58,16 @@ The options of `list/2` and `all/2`. All can be left out.
 list(Client) ->
     list(Client, #{}).
 
--doc "Returns one page of the users that the options select.".
+-doc """
+Returns one page of the users that the options select.
+
+```erlang
+{ok, #{items := Users, total_count := Total}} =
+    permitio_users:list(my_permit, #{search => ~"alice", page => 1, per_page => 50}).
+```
+
+To read all pages, use `all/2`.
+""".
 -spec list(permitio:client(), list_options()) ->
     {ok, permitio_pages:page(permitio_models:user_read())} | {error, permitio:error()}.
 list(Client, Options) ->
@@ -71,6 +80,11 @@ all(Client) ->
 
 -doc """
 Returns an iterator over all users that the options select. Read it with `m:permitio_pages`.
+
+```erlang
+Editors = permitio_users:all(my_permit, #{role => ~"editor"}),
+{ok, Users} = permitio_pages:to_list(Editors).
+```
 
 A wrong option is an error of the first page.
 """.
@@ -152,6 +166,15 @@ update(Client, User, Update) ->
 -doc """
 Creates a user, or updates the one with the same key. Use it when a user logs in, for example.
 
+```erlang
+{ok, #{user := User, created := IsNew}} = permitio_users:sync(my_permit, #{
+    key => ~"alice",
+    email => ~"alice@example.com",
+    attributes => #{department => ~"finance"},
+    role_assignments => [#{role => ~"viewer", tenant => ~"acme"}]
+}).
+```
+
 What the map leaves out of a user that exists stays as it is, and new attributes replace all old
 ones. The role assignments are added to those that the user has. To remove one, use
 `unassign_role/3`.
@@ -209,6 +232,13 @@ delete(Client, User) ->
 
 -doc """
 Assigns a role to a user. Returns the assignment, also if it exists already.
+
+```erlang
+InTenant = #{role => ~"viewer", tenant => ~"acme"},
+{ok, _} = permitio_users:assign_role(my_permit, ~"alice", InTenant),
+OnReport = #{role => ~"editor", resource_instance => ~"document:report-7"},
+{ok, _} = permitio_users:assign_role(my_permit, ~"alice", OnReport).
+```
 
 The map needs a tenant, a resource instance or both. With both, a resource instance that does not
 exist is created in the tenant, unless it is given by its ID.
@@ -296,7 +326,8 @@ with_user(_, Options) -> Options.
 
 -doc """
 Creates users, at least one, as `create/2` does. If the API answers with an error, it created none
-of them.
+of them. The API limits how many one call takes, see
+[bulk limits](https://docs.permit.io/how-to/bulk-operations#bulk-limits).
 
 The kind of the error is:
 
@@ -320,7 +351,8 @@ bulk_create(Client, Users) ->
 
 -doc """
 Creates each user that does not exist, and updates each one that does, as `sync/2` does. The list
-has at least one user, and each key once.
+has at least one user, and each key once. The API limits how many one call takes, see
+[bulk limits](https://docs.permit.io/how-to/bulk-operations#bulk-limits).
 
 What a map leaves out of a user that exists stays as it is, and no role is removed. If the API
 answers with an error, it changed nothing.
@@ -346,7 +378,8 @@ bulk_replace(Client, Users) ->
 
 -doc """
 Deletes users, at least one, with everything that belongs to them, such as their role assignments.
-The list has their keys or IDs.
+The list has their keys or IDs. The API limits how many one call takes, see
+[bulk limits](https://docs.permit.io/how-to/bulk-operations#bulk-limits).
 
 Users that do not exist are skipped, and the API does not say which or how many those were. The kind
 of the error is `forbidden` if there are more users than the API allows in one call, or if the API

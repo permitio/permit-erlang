@@ -140,7 +140,13 @@ Keep the wait well below 60 seconds. After that time, the PDP by default ends th
 """.
 -type sync_wait() :: non_neg_integer() | {non_neg_integer(), ignore | fail}.
 
--doc "A project and an environment, as keys or IDs. The scope of an API key can be without them.".
+-doc """
+A project and an environment, as keys or IDs.
+
+- `project`: `null` for an API key of the organization, if nothing else names a project.
+- `environment`: `null` for a scope that has only a project, and for an API key of the organization
+  or of a project, if nothing else names an environment.
+""".
 -type scope() :: #{project := binary() | null, environment := binary() | null}.
 
 -doc """
@@ -206,7 +212,13 @@ The kind of an error. A minor version can add one, so keep a last clause.
     | invalid_config
     | closed.
 
--doc "A field that the API refused. `location` is like `~\"body.key\"`.".
+-doc """
+A field that the API refused.
+
+- `location`: where the field is, such as `~"body.key"`. Empty if the server does not say it.
+- `message`: what is wrong with it, for people to read.
+- `type`: the kind of the problem, as the server names it. Not in the map if the server sends none.
+""".
 -type error_field() :: #{location := binary(), message := binary(), type => binary()}.
 
 -doc """
@@ -231,6 +243,7 @@ loaded, calling an old hidden value can fail. Store what `reveal/1` returns.
 The user of a check: the key, or a map with the key and more about the user. The key can be a hidden
 value of a reply.
 
+- `key`: the key of the user in Permit, by which the PDP finds the roles of the user.
 - `attributes`: for attribute-based rules. They count for this call only. In the PDP container they
   win over the stored attributes of the same name.
 - `email`, `first_name`, `last_name`: only your own policy code can read them. To change the email
@@ -273,7 +286,15 @@ The resource of a check: one object, or a whole type.
         context => map()
     }.
 
--doc "One check of `bulk_check/2`. The context is for this check only.".
+-doc """
+One check of `bulk_check/2`: may this user do this action on this resource?
+
+- `user`: who acts.
+- `action`: the key of the action, such as `~"read"`.
+- `resource`: what the user acts on.
+- `context`: what the policy can read about this check, as in `t:context_options/0`. It is for this
+  check only.
+""".
 -type check() :: #{
     user := user(),
     action := binary(),
@@ -297,7 +318,8 @@ An option that is left out does not narrow the result, so an empty list is refus
 - `tenants`: only in these tenants.
 - `resources`: only on these objects, such as `~"document:report-7"`.
 - `resource_types`: only for these types.
-- `context`: as in `t:context_options/0`.
+- `context`: is merged as in `t:context_options/0`. `get_user_permissions/3` says what the PDP
+  reads of it.
 """.
 -type permissions_options() :: #{
     tenants => [binary()],
@@ -307,10 +329,17 @@ An option that is left out does not narrow the result, so an empty list is refus
 }.
 
 -doc """
-Which role assignments of the PDP container to list, and which page.
+Which role assignments of the PDP container to list, and which page. All can be left out.
 
-`resource` is the key of a resource type, and `resource_instance` an object such as
-`~"document:report-7"`.
+- `user`: only the assignments of this user, by its key.
+- `role`: only the assignments of this role, by its key.
+- `tenant`: only the assignments in this tenant, by its key.
+- `resource`: only the assignments on objects of this resource type, by its key.
+- `resource_instance`: only the assignments on this object, such as `~"document:report-7"`.
+- `page`: the number of the page, from 1. Default: 1. `get_all_local_role_assignments/2` starts
+  there.
+- `per_page`: how many assignments a page has, at most 100. Default: 30, and 100 for
+  `get_all_local_role_assignments/2`.
 """.
 -type local_role_assignment_options() :: #{
     user => binary(),
@@ -322,10 +351,21 @@ Which role assignments of the PDP container to list, and which page.
     per_page => pos_integer()
 }.
 
--doc "A tenant in a reply of the PDP.".
+-doc """
+A tenant in a reply of the PDP.
+
+- `key`: the key of the tenant.
+- `attributes`: the attributes of the tenant that the PDP knows.
+""".
 -type tenant_details() :: #{key := binary(), attributes := hidden(map())}.
 
--doc "An object in a reply of the PDP.".
+-doc """
+An object in a reply of the PDP.
+
+- `type`: the key of the resource type, such as `~"document"`.
+- `key`: the key of the object, without its type.
+- `attributes`: the attributes of the object that the PDP knows.
+""".
 -type resource_details() :: #{type := binary(), key := binary(), attributes := hidden(map())}.
 
 -doc """
@@ -346,10 +386,12 @@ What a user may do in one tenant or on one object.
 }.
 
 -doc """
-The users who may do an action, by their keys, and what allows each of them.
+The users who may do an action, and what allows each of them.
 
-`resource` and `tenant` are what the PDP decided about. The resource is an object such as
-`~"document:report-7"`, or a type such as `~"document:*"`.
+- `resource`: what the PDP decided about. It is an object such as `~"document:report-7"`, or a type
+  such as `~"document:*"`.
+- `tenant`: the key of the tenant that the PDP decided in.
+- `users`: the key of each user, with the reasons why the user may do it.
 """.
 -type authorized_users() :: #{
     resource := binary(),
@@ -360,11 +402,14 @@ The users who may do an action, by their keys, and what allows each of them.
 -doc """
 One reason why a user may do it.
 
+- `user`: the key of the user.
+- `tenant`: the key of the tenant in which the user may do it.
 - `resource`: where the user has the role. It is an object, or a tenant such as `~"__tenant:acme"`.
 - `role`: a role on an object such as `~"document#editor"`, or in a tenant such as `~"editor"`. The
   cloud PDP writes the second as `~"__tenant#editor"`.
 
-For an attribute-based rule, they are the keys of the resource set and of the user set.
+For an attribute-based rule, `resource` and `role` are the keys of the resource set and of the user
+set.
 """.
 -type authorized_user() :: #{
     user := binary(),
@@ -376,7 +421,11 @@ For an attribute-based rule, they are the keys of the resource set and of the us
 -doc """
 A role assignment that the PDP container holds.
 
-`resource_instance` is an object such as `~"document:report-7"`, or `null` for a role in the tenant.
+- `user`: the key of the user who has the role.
+- `role`: the key of the role.
+- `tenant`: the key of the tenant of the assignment.
+- `resource_instance`: the object that the role is on, such as `~"document:report-7"`, or `null` for
+  a role in the tenant.
 """.
 -type local_role_assignment() :: #{
     user := binary(),
@@ -386,7 +435,13 @@ A role assignment that the PDP container holds.
 }.
 
 -doc """
-Starts a client and links it to the calling process.
+Starts a client and links it to the calling process. In an application, let a supervisor do this,
+see `child_spec/1`.
+
+```erlang
+{ok, _} = permitio:start_link(#{name => my_permit, api_key => Key, pdp_timeout => 2_000}),
+{ok, IsAllowed} = permitio:check(my_permit, UserId, ~"read", ~"document:report-7").
+```
 
 It checks all options, and uses no network. A wrong option gives an error of the kind
 `invalid_config`. If the name is taken, it returns `{error, {already_started, Pid}}`.
@@ -522,7 +577,8 @@ reveal(Value) ->
     permitio_hidden:reveal(Value).
 
 -doc """
-Returns whether a user may do an action on a resource.
+Returns whether a user may do an action on a resource. `Action` is the key of an action of the
+resource type.
 
 ```erlang
 case permitio:check(my_permit, UserId, ~"read", ~"document:report-7") of
@@ -602,7 +658,7 @@ filter_objects(Client, User, Action, Objects) ->
 Returns the objects that a user may do an action on, in the same order.
 
 The option `resource` is a function that returns the resource of an object. Without it, each object
-is a resource itself.
+is a resource itself. The option `context` is the one of `t:context_options/0`, for all objects.
 
 ```erlang
 ResourceOf = fun(#{id := Id}) -> #{type => ~"invoice", key => Id, tenant => ~"acme"} end,
@@ -678,6 +734,7 @@ Request = #{method => ~"GET", url => ~"https://app.example.com/documents/report-
 {ok, IsAllowed} = permitio:check_url(Client, UserId, Request, ~"acme").
 ```
 
+`method` is the HTTP method, `url` the whole URL, and `Tenant` the key of the tenant to decide in.
 The URL mapping rules of the environment decide which action and resource that is. The PDP denies a
 URL without a rule. Only the PDP container serves this call.
 """.
@@ -773,7 +830,11 @@ on that attribute can decide otherwise than in `check/5`.
 get_authorized_users(Client, Action, Resource) ->
     get_authorized_users(Client, Action, Resource, #{}).
 
--doc "As `get_authorized_users/3`, with a context that the policy can read.".
+-doc """
+As `get_authorized_users/3`, with a context for the PDP, such as
+`#{enable_abac_authorized_users => true}`. Attribute-based rules are decided without it, see
+[Decisions](decisions.md#what-the-pdp-leaves-out).
+""".
 -spec get_authorized_users(client(), Action :: binary(), resource(), context_options()) ->
     {ok, authorized_users()} | {error, error()}.
 get_authorized_users(Client, Action, Resource, Options) ->

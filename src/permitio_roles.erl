@@ -231,9 +231,10 @@ remove_permissions(Client, Role, Permissions) ->
 
 -doc """
 Creates each role that does not exist, and replaces each one that does. The list has at least one
-role and at most 1000, and each role once. It can have tenant roles and, with the field `resource`,
-roles of resources. Other roles stay as they are. If the API answers with an error, it changed
-nothing.
+role, and each role once. It can have tenant roles and, with the field `resource`, roles of
+resources. Other roles stay as they are. If the API answers with an error, it changed nothing. The
+API limits how many one call takes, see
+[bulk limits](https://docs.permit.io/how-to/bulk-operations#bulk-limits).
 
 This is not an `update/3`. A role that exists loses its description, its attributes and its
 permissions for single actions if the map leaves them out. It keeps the roles that it extends, its
