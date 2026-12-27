@@ -1177,7 +1177,9 @@ Sent by `permitio_environments:copy/4` or `permitio_environments:start_copy/4`.
 -doc """
 A part of `t:permitio_models:environment_copy/0`.
 
-- `fail`: The copy fails if the target environment already has one of the objects.
+- `fail`: The copy changes nothing and fails if it finds a conflict. A role that both environments
+  have is not a conflict by itself: it can get more permissions, see
+  `permitio_environments:copy/4`.
 - `overwrite`: An object of the source environment replaces the one that the target environment
   has.
 
@@ -3588,7 +3590,7 @@ A part of `t:permitio_models:user_read/0`.
   `permitio_users:list/2` or `permitio_tenants:list_tenant_users/3` for them.
   `permitio_role_assignments:list/2` with the user as the filter returns all roles of a user.
 - `roles`: List of roles assigned to the user in that tenant.
-- `status`: Whether the user has signed in or not.
+- `status`: The status of the user in the tenant. It does not change when the user signs in.
 - `tenant`: The tenant key which the user is associated with.
 """.
 -type user_in_tenant() :: #{
@@ -3816,9 +3818,9 @@ Sent by `permitio_users:unassign_role/3`.
 -doc """
 A part of `t:permitio_models:user_in_tenant/0`.
 
-- `active`: The user has signed in.
-- `pending`: The user has not signed in yet. A user who is added to a tenant starts with this
-  status.
+- `active`: A reply can have this status for a user who has not signed in, so do not use it to
+  find that out.
+- `pending`: The status of a user who is added to a tenant. It stays after the user signs in.
 
 A reply can have a value that is newer than this list.
 """.
