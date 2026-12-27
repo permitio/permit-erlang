@@ -1,7 +1,7 @@
 -module(permitio_docs_tests).
 -moduledoc false.
-%% Runs the code of the README and of the pages in docs, and compares their tables with the SDK.
-%% permitio_examples_tests has docs/adding-operations.md.
+%% Runs the code of the README, of the pages in docs and of the docs in src, and compares the tables
+%% of the pages with the SDK. permitio_examples_tests has docs/adding-operations.md.
 -include_lib("eunit/include/eunit.hrl").
 
 -define(PAGES, ["README.md", "CHANGELOG.md", "docs/decisions.md", "docs/http-client.md"]).
@@ -13,19 +13,48 @@
 code_runs_test_() ->
     [
         {title(Page, Line), {spawn, {timeout, 30, fun() -> run(Block) end}}}
-     || Page <- ?PAGES, {~"erlang", Line, _} = Block <- blocks(Page)
+     || Page <- ?PAGES ++ filelib:wildcard("src/*.erl"),
+        {~"erlang", Line, _} = Block <- blocks(Page)
     ].
+
+%% An editor and the reference show these calls most often.
+the_most_used_functions_have_an_example_test_() ->
+    [
+        {
+            lists:concat([Module, ":", Name, "/", Arity]),
+            ?_assertMatch([_ | _], permitio_markdown:blocks(doc(Module, Name, Arity)))
+        }
+     || {Module, Name, Arity} <- [
+            {permitio, start_link, 1},
+            {permitio, check, 4},
+            {permitio, bulk_check, 2},
+            {permitio_users, sync, 2},
+            {permitio_users, assign_role, 3},
+            {permitio_users, list, 2},
+            {permitio_users, all, 2}
+        ]
+    ].
+
+%% From the file, because a module that is loaded for the coverage has no docs.
+doc(Module, Name, Arity) ->
+    Beam = filename:join([code:lib_dir(permitio), "ebin", Module]),
+    {ok, {Module, [{_, Chunk}]}} = beam_lib:chunks(Beam, ["Docs"]),
+    {docs_v1, _, _, _, _, _, Docs} = binary_to_term(Chunk),
+    {_, _, _, #{~"en" := Text}, _} = lists:keyfind({function, Name, Arity}, 1, Docs),
+    Text.
 
 run({Info, Line, Code}) ->
     permitio_files:with(#{"my-ca.pem" => certificate()}, fun(Folder) ->
         Path = unicode:characters_to_binary(Folder),
         Here = {Info, Line, binary:replace(Code, ~"/etc/ssl", Path)},
         with_code(Here, fun(#{module := Module, needs := Needs}) ->
-            with_server(permitio_replies:plan(), fun() ->
+            with_server(plan(), fun() ->
                 %% A proxy needs the real address. No request is sent when a client starts.
                 [os:unsetenv("PERMIT_API_URL") || has(Code, ~"https://pdp.example.com")],
                 [
-                    {ok, _} = permitio:start_link(#{name => my_permit})
+                    {ok, _} = permitio:start_link(#{
+                        name => my_permit, facts_via_pdp => has(Code, ~"permitio:wait_for_sync(")
+                    })
                  || not has(Code, ~"name => my_permit")
                 ],
                 permitio_replies:without_errors(fun() ->
@@ -34,6 +63,22 @@ run({Info, Line, Code}) ->
             end)
         end)
     end).
+
+%% In the wire cases, a login is refused and a task never ends.
+plan() ->
+    Plan = permitio_replies:plan(),
+    fun
+        (#{target := ~"/v2/auth/elements_login_as"}) ->
+            Url = ~"https://example.com",
+            {reply, 200, #{redirect_url => Url, element_bearer_token => ~"made-up"}};
+        (Request) ->
+            case Plan(Request) of
+                {reply, Status, #{~"task_id" := _} = Task} ->
+                    {reply, Status, Task#{~"status" := ~"success"}};
+                Reply ->
+                    Reply
+            end
+    end.
 
 certificate() ->
     #{cert := Certificate} = public_key:pkix_test_root_cert("Docs", [{digest, sha256}]),
@@ -50,9 +95,18 @@ call(my_app_sup, _, _) ->
 call(report_access, _, _) ->
     ?assert(report_access:may_read(~"alice", ~"report-7"));
 call(Module, Exports, Needs) ->
-    case lists:member({each_page, 1}, Exports) of
-        true -> ?assertEqual(ok, Module:each_page(permitio_users:all(my_permit)));
-        false -> apply(Module, run, [value(Name) || Name <- Needs])
+    Own = [Name || {Name, _} <- Exports, lists:member(Name, [each_page, init, copy])],
+    case Own of
+        [each_page] ->
+            ?assertEqual(ok, Module:each_page(permitio_users:all(my_permit)));
+        [init] ->
+            {ok, {_, [Child]}} = Module:init([]),
+            ?assertMatch(#{id := my_permit}, Child);
+        [copy] ->
+            Copy = #{target_environment => #{existing => ~"dev"}},
+            ?assertMatch({ok, #{key := _}}, Module:copy(my_permit, Copy));
+        [] ->
+            apply(Module, run, [value(Name) || Name <- Needs])
     end,
     permitio:stop(my_permit).
 
@@ -60,7 +114,12 @@ call(Module, Exports, Needs) ->
 value('Client') -> my_permit;
 value('UserId') -> ~"alice";
 value('Email') -> undefined;
-value('Ip') -> ~"203.0.113.7".
+value('Ip') -> ~"203.0.113.7";
+value('Alice') -> #{type => ~"user", id => ~"alice"};
+value('Invoices') -> [#{id => ~"invoice-1"}];
+value('Iterator') -> permitio_users:all(my_permit);
+%% An API key, the key of a user, the ID of an invite, or the token of a proxy config.
+value(Name) when Name =:= 'Key'; Name =:= 'Id'; Name =:= 'Token' -> ~"made-up".
 
 access_needs_an_answer_of_the_pdp_test_() ->
     [Block] = [

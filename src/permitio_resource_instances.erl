@@ -237,7 +237,8 @@ delete(Client, Instance) ->
 
 -doc """
 Creates each resource instance that does not exist, and replaces the attributes of each one that
-does. The list has at least one instance and at most 1000, and each instance once.
+does. The list has at least one instance, and each instance once. The API limits how many one call
+takes, see [bulk limits](https://docs.permit.io/how-to/bulk-operations#bulk-limits).
 
 Each map has the keys of the resource and the tenant, because the API does not take IDs here. An
 instance that exists loses its attributes if the map leaves them out, and stays in its tenant even
@@ -259,8 +260,10 @@ bulk_replace(Client, Instances) ->
     }).
 
 -doc """
-Deletes resource instances, at least one and at most 1000, as `delete/2` does. The list has each
-instance with its resource, such as `~"document:report-7"`, because the API does not take IDs here.
+Deletes resource instances, at least one, as `delete/2` does. The list has each instance with its
+resource, such as `~"document:report-7"`, because the API does not take IDs here. The API limits how
+many one call takes, see
+[bulk limits](https://docs.permit.io/how-to/bulk-operations#bulk-limits).
 
 Instances that do not exist are skipped. The kind of the error is `not_found` if an instance names a
 resource that does not exist. The call then deletes nothing.

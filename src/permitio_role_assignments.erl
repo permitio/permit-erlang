@@ -221,7 +221,8 @@ bulk_assign(Client, Assignments) ->
 
 -doc """
 Assigns roles to users, at least one, as `assign/2` does. Returns how many assignments are new. If
-the API answers with an error, it assigned nothing.
+the API answers with an error, it assigned nothing. The API limits how many one call takes, see
+[bulk limits](https://docs.permit.io/how-to/bulk-operations#bulk-limits).
 
 An assignment on a resource instance that does not exist needs the key of a tenant, because the API
 does not take an ID here.
@@ -263,7 +264,9 @@ bulk_assign(Client, Assignments, Options) ->
     }).
 
 -doc """
-Removes roles from users, at least one. Returns how many assignments were removed.
+Removes roles from users, at least one. Returns how many assignments were removed. The API limits
+how many one call takes, see
+[bulk limits](https://docs.permit.io/how-to/bulk-operations#bulk-limits).
 
 Assignments that do not exist are skipped, and the call still succeeds. Compare the count with the
 number of assignments. It does not say which ones were skipped.

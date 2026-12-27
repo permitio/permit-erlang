@@ -173,7 +173,7 @@ an error map. The type `request()` in `src/permitio_call.erl` lists all that a d
   the kinds of errors that a caller can act on. `-doc` of `list_options()` says what each option
   means, once for `list` and `all`. The fields of a model have their docs in `permitio_models`. For
   the `stage` `early-access` it says that the API can change, and the function with it, also in a
-  minor release. The code in a `-doc` has to compile.
+  minor release. `permitio_docs_tests` runs the code in a `-doc` against a local server.
 
 A service uses `permitio_call` and `permitio_codec`, and no other internal module. A public type or
 specification names no type of an internal module: `tools/api_snapshot.escript` checks this.
