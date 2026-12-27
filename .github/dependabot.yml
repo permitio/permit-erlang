@@ -37,9 +37,10 @@ updates:
   - package-ecosystem: pre-commit
     directory: /
     ignore:
-      # This tag in the repository of typos belongs to another package.
+      # The repository of typos also has tags of its libraries, such as varcon-core-v5.0.8, and
+      # Dependabot looks only at the number. Update to typos 2 by hand, and adapt this rule then.
       - dependency-name: 'https://github.com/crate-ci/typos'
-        versions: ['5.0.8']
+        versions: ['>=2']
     schedule: { interval: weekly, day: monday }
     cooldown: { default-days: 7 }
     open-pull-requests-limit: 5

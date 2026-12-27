@@ -112,8 +112,14 @@ Run the failed jobs again after that. `tag` signs the package, and finds the rel
 
 ### Withdraw a version
 
-To withdraw a version within one hour after its publication, or within 24 hours after the first
-version of all:
+This needs an administrator of the organization, who signs in first. Hex asks for a two-factor code
+for each change:
+
+```sh
+rebar3 hex user auth
+```
+
+Within one hour after its publication, a version can be taken back:
 
 ```sh
 rebar3 hex publish --revert 1.1.0
@@ -127,6 +133,8 @@ rebar3 hex retire permitio 1.1.0 invalid --message "Use 1.1.1"
 ```
 
 The reason is `security` for a vulnerability. Publish a [security advisory][advisories] for it too.
+
+Sign out afterwards with `rebar3 hex user deauth`.
 
 ## The docs on GitHub Pages
 
@@ -142,61 +150,31 @@ gh workflow run reference.yml --repo permitio/permit-erlang --ref main
 
 ## Maintainer setup
 
-These steps are done once, in this order. Steps 1 and 2 need an administrator of the repository. The
-others need the first administrator of the organization on Hex. `validate` stops until step 1 is
-done.
+A release needs these settings. The first three are on GitHub, and an administrator of the
+repository can change them. The others are on Hex, and need an administrator of the organization
+with two-factor authentication.
 
-1. **Environment `hex`.** In **Settings**, **Environments**, create `hex`:
+1. **Environment `hex`.** In **Settings**, **Environments**. `validate` stops without the reviewers,
+   the list of branches or the ban on a bypass:
    - Required reviewers: the team of the maintainers. Leave **Prevent self-review** off, because the
      team is small.
-   - Turn **Allow administrators to bypass** off.
+   - **Allow administrators to bypass** is off.
    - Deployment branches: **Selected branches**, with `main` only.
-2. **GitHub Pages.** In **Settings**, **Pages**, choose **GitHub Actions** as the source. Allow the
-   environment `github-pages` for `main` only. Then turn on immutable releases in the general
-   settings, because the site is built only from a release that GitHub signed. They count for later
-   releases only, so do this before 1.0.0.
-3. **Organization `permitio`.** [Create it][organizations] on Hex. It is free for public packages.
-   Add a second person with the role `admin`, so that the package never depends on one account. Both
-   are named people with two-factor authentication. Then [require it][tfa] for all members, on the
-   page **Members** of the organization.
-4. **The first version.** A workflow cannot publish the first version of a public package, so a
-   person does it with their own account. Set the version `1.0.0-rc.1`, merge it and rehearse it.
-   Then publish it from a clean checkout of this commit, with OTP 28:
-
-   ```sh
-   rebar3 hex user auth
-   rebar3 hex publish --dry-run
-   rebar3 hex publish
-   ```
-
-   Afterwards create the tag:
-
-   ```sh
-   gh release create 1.0.0-rc.1 --repo permitio/permit-erlang --target <commit> --prerelease \
-     --title 1.0.0-rc.1 --notes "The first release candidate."
-   ```
-
-5. **Transfer.** Give the package to the organization, with the same account. The first `permitio`
-   is the package, and the second one the organization:
-
-   ```sh
-   rebar3 hex owner transfer permitio permitio
-   rebar3 hex owner list permitio
-   rebar3 hex user deauth
-   ```
-
-   Now the list has only the organization, and its administrators manage the package. **Transfer
-   ownership** in **Settings**, **Owners** on the page of the package does the same. A transfer
-   removes the workload identities of the package, so do it before the next step.
-6. **Workload Identity.** In the dashboard of the organization, open **Workload identities**, and
-   [add one][identity] with the role `write`, for the public package `permitio` and no private
-   packages. It has the repository owner `permitio`, the repository `permit-erlang`, the workflow
-   `release.yml` and the environment `hex`. This needs the role `admin` and two-factor
-   authentication.
-7. **Approval on hex.pm.** Check in **Settings**, **Staged publishing** of the package that
-   [staged publishing][staged] is on, as it is for each new public package. Without it, a version is
-   there for everyone as soon as the workflow sends it.
-8. **1.0.0.** Set the version `1.0.0`, merge it, rehearse it and release it with the workflow.
+2. **GitHub Pages.** In **Settings**, **Pages**, the source is **GitHub Actions**. The environment
+   `github-pages` allows `main` only.
+3. **Immutable releases.** Leave them on in the general settings, because the site is built only
+   from a release that GitHub signed.
+4. **Organization `permitio`.** It owns the package, on the free plan for public packages. Keep at
+   least two people with the role `admin` in [its dashboard][organizations], so that the package
+   never depends on one account. Both are named people with two-factor authentication. [Require
+   it][tfa] for all members, on the page **Members** of the organization.
+5. **Workload Identity.** In the dashboard of the organization, **Workload identities** has [one for
+   the release workflow][identity], with the role `write`, for the public package `permitio` and no
+   private packages. It has the repository owner `permitio`, the repository `permit-erlang`, the
+   workflow `release.yml` and the environment `hex`. A transfer of the package to another owner
+   removes it, and then the workflow cannot publish until you add it again.
+6. **Approval on hex.pm.** [Staged publishing][staged] is on in **Settings**, **Staged publishing**
+   of the package. Without it, a version is there for everyone as soon as the workflow sends it.
 
 The rule for `main` requires the check `CI`, the last job of the [CI
 workflow](.github/workflows/ci.yml), which waits for the others. A new job needs no change of the
