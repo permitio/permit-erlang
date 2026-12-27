@@ -32311,7 +32311,7 @@
         "overwrite"
       ],
       "value_docs": {
-        "fail": "The copy fails if the target environment already has one of the objects.",
+        "fail": "The copy changes nothing and fails if it finds a conflict. A role that both environments have is not a conflict by itself: it can get more permissions, see [[environments.copy]].",
         "overwrite": "An object of the source environment replaces the one that the target environment has."
       }
     },
@@ -36343,7 +36343,7 @@
         {
           "name": "is_allowed",
           "sdk_name": "is_allowed",
-          "doc": "If True, the permission will be allowed for the role in the policy guard across all projectswithin the policy scope, and the permission will be locked from further editing.",
+          "doc": "If True, the permission will be allowed for the role in the policy guard across all projects within the policy scope, and the permission will be locked from further editing.",
           "type": {
             "kind": "boolean"
           },
@@ -36590,7 +36590,7 @@
         {
           "name": "is_allowed",
           "sdk_name": "is_allowed",
-          "doc": "If True, the permission will be allowed for the role in the policy guard across all projectswithin the policy scope, and the permission will be locked from further editing.",
+          "doc": "If True, the permission will be allowed for the role in the policy guard across all projects within the policy scope, and the permission will be locked from further editing.",
           "type": {
             "kind": "boolean"
           },
@@ -44380,7 +44380,7 @@
         {
           "name": "no_direct_roles_on_object",
           "sdk_name": "no_direct_roles_on_object",
-          "doc": "If true, the derived role or the specific rule will not apply if the resource has any direct role",
+          "doc": "If true, a user who has any direct role on the object does not get the derived role there. Direct roles of other users do not count.",
           "type": {
             "kind": "boolean"
           },
@@ -45402,7 +45402,7 @@
         {
           "name": "last_action_at",
           "sdk_name": "last_action_at",
-          "doc": "Date and time when the tenant was last active (ISO_8601 format). In other words, this is the last time a permission check was done on a resource belonging to this tenant.",
+          "doc": "The time at which the tenant was created. It does not change afterwards, so do not use it as the last activity.",
           "type": {
             "kind": "date-time"
           },
@@ -45928,7 +45928,7 @@
         {
           "name": "email",
           "sdk_name": "email",
-          "doc": "The email of the user. If synced, will be unique inside the environment.",
+          "doc": "The email of the user. Permit does not check that it is unique.",
           "type": {
             "kind": "string"
           },
@@ -46080,7 +46080,7 @@
         {
           "name": "status",
           "sdk_name": "status",
-          "doc": "Whether the user has signed in or not",
+          "doc": "The status of the user in the tenant. It does not change when the user signs in.",
           "type": {
             "kind": "enum",
             "name": "UserStatus"
@@ -47029,7 +47029,7 @@
         {
           "name": "email",
           "sdk_name": "email",
-          "doc": "The email of the user. If synced, will be unique inside the environment.",
+          "doc": "The email of the user. Permit does not check that it is unique.",
           "type": {
             "kind": "string"
           },
@@ -47497,8 +47497,8 @@
         "pending"
       ],
       "value_docs": {
-        "active": "The user has signed in.",
-        "pending": "The user has not signed in yet. A user who is added to a tenant starts with this status."
+        "active": "A reply can have this status for a user who has not signed in, so do not use it to find that out.",
+        "pending": "The status of a user who is added to a tenant. It stays after the user signs in."
       }
     },
     {
@@ -47598,7 +47598,7 @@
         {
           "name": "email",
           "sdk_name": "email",
-          "doc": "The email of the user. If synced, will be unique inside the environment.",
+          "doc": "The email of the user. Permit does not check that it is unique.",
           "type": {
             "kind": "string"
           },

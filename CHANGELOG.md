@@ -4,7 +4,7 @@ From 1.0.0 on, the text of a version is also the text of its [GitHub release][re
 
 ## 1.0.0
 
-The first published version, with a new client and a new public API. It replaces the client that was
+The first release, with a new client and a new public API. It replaces the client that was
 in this repository before. If your application has that one as a Git dependency, move to the Hex
 package `permitio`. The [migration guide](https://github.com/permitio/permit-erlang/blob/main/MIGRATION.md)
 describes each change that it has to make.

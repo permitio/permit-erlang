@@ -1177,7 +1177,9 @@ Sent by `permitio_environments:copy/4` or `permitio_environments:start_copy/4`.
 -doc """
 A part of `t:permitio_models:environment_copy/0`.
 
-- `fail`: The copy fails if the target environment already has one of the objects.
+- `fail`: The copy changes nothing and fails if it finds a conflict. A role that both environments
+  have is not a conflict by itself: it can get more permissions, see
+  `permitio_environments:copy/4`.
 - `overwrite`: An object of the source environment replaces the one that the target environment
   has.
 
@@ -1956,7 +1958,7 @@ Early access: it can change, also in a minor release.
 
 - `action_key`: The key of the action.
 - `is_allowed`: If True, the permission will be allowed for the role in the policy guard across
-  all projectswithin the policy scope, and the permission will be locked from further editing.
+  all projects within the policy scope, and the permission will be locked from further editing.
 - `resource_key`: The key of the resource.
 - `resource_set`: The resource set that the permission will be applied to.
 - `role_key`: The key of the role.
@@ -1998,7 +2000,7 @@ Early access: it can change, also in a minor release.
 - `action_key`: The key of the action.
 - `id`: Unique id of the policy guard rule.
 - `is_allowed`: If True, the permission will be allowed for the role in the policy guard across
-  all projectswithin the policy scope, and the permission will be locked from further editing.
+  all projects within the policy scope, and the permission will be locked from further editing.
 - `organization_id`: Unique id of the organization that the policy guard rule belongs to.
 - `resource_key`: The key of the resource.
 - `resource_set`: The resource set that the permission will be applied to.
@@ -3342,8 +3344,9 @@ Returned by `permitio_roles:bulk_replace/2`.
 Sent by `permitio_resource_roles:update_role_derivation_conditions/4`. Returned by
 `permitio_resource_roles:update_role_derivation_conditions/4`.
 
-- `no_direct_roles_on_object`: If true, the derived role or the specific rule will not apply if
-  the resource has any direct role. The SDK sends `false` if it is left out.
+- `no_direct_roles_on_object`: If true, a user who has any direct role on the object does not get
+  the derived role there. Direct roles of other users do not count. The SDK sends `false` if it is
+  left out.
 """.
 -type role_derivation_settings() :: #{
     no_direct_roles_on_object => boolean()
@@ -3503,8 +3506,8 @@ more.
 - `id`: Unique id of the tenant.
 - `key`: A unique id by which Permit will identify the tenant. The tenant key must be url-friendly
   (slugified).
-- `last_action_at`: Date and time when the tenant was last active (ISO_8601 format). In other
-  words, this is the last time a permission check was done on a resource belonging to this tenant.
+- `last_action_at`: The time at which the tenant was created. It does not change afterwards, so do
+  not use it as the last activity.
 - `name`: A descriptive name for the tenant.
 - `organization_id`: Unique id of the organization that the tenant belongs to.
 - `project_id`: Unique id of the project that the tenant belongs to.
@@ -3561,7 +3564,7 @@ Sent by `permitio_tenants:add_user/3`, `permitio_users:bulk_create/2`,
 
 - `attributes`: Arbitrary user attributes that will be used to enforce attribute-based access
   control policies.
-- `email`: The email of the user. If synced, will be unique inside the environment.
+- `email`: The email of the user. Permit does not check that it is unique.
 - `first_name`: First name of the user.
 - `key`: A unique id by which Permit will identify the user for permission checks.
 - `last_name`: Last name of the user.
@@ -3587,7 +3590,7 @@ A part of `t:permitio_models:user_read/0`.
   `permitio_users:list/2` or `permitio_tenants:list_tenant_users/3` for them.
   `permitio_role_assignments:list/2` with the user as the filter returns all roles of a user.
 - `roles`: List of roles assigned to the user in that tenant.
-- `status`: Whether the user has signed in or not.
+- `status`: The status of the user in the tenant. It does not change when the user signs in.
 - `tenant`: The tenant key which the user is associated with.
 """.
 -type user_in_tenant() :: #{
@@ -3728,7 +3731,7 @@ Returned by `permitio_tenants:add_user/3`, `permitio_tenants:list_tenant_users/3
 - `attributes`: Arbitrary user attributes that will be used to enforce attribute-based access
   control policies.
 - `created_at`: Date and time when the user was created (ISO_8601 format).
-- `email`: The email of the user. If synced, will be unique inside the environment.
+- `email`: The email of the user. Permit does not check that it is unique.
 - `environment_id`: Unique id of the environment that the user belongs to.
 - `first_name`: First name of the user.
 - `id`: Unique id of the user.
@@ -3815,9 +3818,9 @@ Sent by `permitio_users:unassign_role/3`.
 -doc """
 A part of `t:permitio_models:user_in_tenant/0`.
 
-- `active`: The user has signed in.
-- `pending`: The user has not signed in yet. A user who is added to a tenant starts with this
-  status.
+- `active`: A reply can have this status for a user who has not signed in, so do not use it to
+  find that out.
+- `pending`: The status of a user who is added to a tenant. It stays after the user signs in.
 
 A reply can have a value that is newer than this list.
 """.
@@ -3828,8 +3831,7 @@ Sent by `permitio_users:update/3`.
 
 - `attributes`: Arbitrary user attributes that will be used to enforce attribute-based access
   control policies. `null` clears it.
-- `email`: The email of the user. If synced, will be unique inside the environment. `null` clears
-  it.
+- `email`: The email of the user. Permit does not check that it is unique. `null` clears it.
 - `first_name`: First name of the user. `null` clears it.
 - `last_name`: Last name of the user. `null` clears it.
 """.

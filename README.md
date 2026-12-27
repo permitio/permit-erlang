@@ -13,11 +13,10 @@ manage the rest of your environment through the Permit API. It works from Elixir
 
 ## Install
 
-The package and its OTP application are both called `permitio`. It needs Erlang/OTP 27.3.4 or later,
-and is tested on OTP 27, 28 and 29. It has no dependencies.
+The [package][hex] and its OTP application are both called `permitio`. It needs Erlang/OTP 27.3.4
+or later, and is tested on OTP 27, 28 and 29. It has no dependencies.
 
-This page describes version 1.0.0. As soon as this version is on [Hex][hex], add it to your
-`rebar.config`:
+This page describes version 1.0.0. Add it to your `rebar.config`:
 
 ```erlang
 {deps, [{permitio, "~> 1.0"}]}.
@@ -644,7 +643,7 @@ applications, choose the level yourself: `fun(_Level, Report) -> logger:notice(R
 
 ## Elixir
 
-Add the package to `mix.exs`, as soon as version 1.0.0 is on [Hex][hex]:
+Add the package to `mix.exs`:
 
 ```elixir
 defp deps do
