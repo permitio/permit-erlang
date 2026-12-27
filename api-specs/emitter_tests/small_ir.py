@@ -45,7 +45,7 @@ def model(name: str, direction: str, *fields: dict[str, Any], **more: Any) -> di
 
 
 def enum(name: str, *values: str, **more: Any) -> dict[str, Any]:
-    """Returns an enum of the API."""
+    """Returns an enum of the API, whose values have no text if nothing else is said."""
     return {
         "name": name,
         "kind": "enum",
@@ -55,6 +55,7 @@ def enum(name: str, *values: str, **more: Any) -> dict[str, Any]:
         "direction": "both",
         "doc": "",
         "values": list(values),
+        "value_docs": dict.fromkeys(values, ""),
     } | more
 
 

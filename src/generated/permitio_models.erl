@@ -131,7 +131,7 @@ Early access: it can change, also in a minor release.
 - `reviewer_comment`: comment provided by the reviewer_user_id.
 - `reviewer_user_id`: Optional id of the user who review the access request.
 - `status`: current status of the access request.
-- `type`
+- `type`: Always `access_request`: a user asks for a role.
 - `updated_at`: Date and time when the access request was last updated/modified (ISO_8601 format).
 """.
 -type access_request_list_item() :: #{
@@ -172,7 +172,7 @@ Early access: it can change, also in a minor release.
 - `reviewer_comment`: comment provided by the reviewer_user_id.
 - `reviewer_user_id`: Optional id of the user who review the access request.
 - `status`: current status of the access request.
-- `type`
+- `type`: Always `access_request`: a user asks for a role.
 - `updated_at`: Date and time when the access request was last updated/modified (ISO_8601 format).
 """.
 -type access_request_read() :: #{
@@ -241,7 +241,8 @@ Early access: it can change, also in a minor release.
 A part of `t:permitio_models:resource_create/0`, `t:permitio_models:resource_replace/0` or
 `t:permitio_models:resource_update/0`.
 
-- `attributes`: `null` clears it.
+- `attributes`: Metadata of your own about the action, by name. If you leave it out, an action
+  that the resource already has keeps its metadata. `null` clears it.
 - `description`: optional description string explaining what this action represents in your
   system. `null` clears it.
 - `name`: a more descriptive name for the action.
@@ -255,7 +256,7 @@ A part of `t:permitio_models:resource_create/0`, `t:permitio_models:resource_rep
 -doc """
 A part of `t:permitio_models:resource_read/0`.
 
-- `attributes`
+- `attributes`: Metadata of your own about the action, by name. Null if it has none.
 - `description`: optional description string explaining what this action represents in your
   system.
 - `id`: Unique id of the action.
@@ -273,15 +274,50 @@ A part of `t:permitio_models:resource_read/0`.
 -doc """
 A part of `t:permitio_models:error_details/0`.
 
-One of `INVALID_INPUT`, `INVALID_JWKS_CONFIGURATION`, `UNEXPECTED_ERROR`, `NOT_FOUND`,
-`DUPLICATE_ENTITY`, `EMPTY_DECISION_LOGS`, `MISSING_REQUEST_ATTRIBUTE`, `FORBIDDEN_ACCESS`,
-`INVALID_PERMISSION_FORMAT`, `MISSING_PERMISSIONS`, `UNSUPPORTED_ATTRIBUTE_TYPE`,
-`MISSING_RESOURCE_ATTRIBUTE`, `MISMATCH_ATTRIBUTES_TYPES`, `INVALID_POLICY_REPO_STATUS`,
-`INVALID_SMTP_CONFIGURATION`, `MISMATCH_RESOURCE_INSTANCES_TENANTS`,
-`PAGINATION_SIZE_OVERREACHED`, `MISMATCH_RELATION_TYPE`, `CONCURRENT_OPERATION_DISALLOWED`,
-`UNAUTHORIZED`, `CONDITION_SET_OVER_DEPTH`, `POLICY_GUARD_PROTECTED`, `KEY_SCOPE`,
-`NOT_PROVISIONED`, `POLICY_BUILD_NOT_RECORDED`. A reply can have a value that is newer than this
-list.
+- `INVALID_INPUT`: The request is not valid. The message says why.
+- `INVALID_JWKS_CONFIGURATION`: The API could not read a valid key set for the JWKS config of the
+  environment.
+- `UNEXPECTED_ERROR`: The API could not finish the request for a reason that has no code of its
+  own.
+- `NOT_FOUND`: There is no such object, or the API key cannot see it.
+- `DUPLICATE_ENTITY`: There is already an object with this key, or with another value that has to
+  be unique.
+- `EMPTY_DECISION_LOGS`
+- `MISSING_REQUEST_ATTRIBUTE`
+- `FORBIDDEN_ACCESS`: The API key may not do this, or nobody may, for example because the object
+  is built in.
+- `INVALID_PERMISSION_FORMAT`: A permission is neither an ID nor written as `document:read`.
+- `MISSING_PERMISSIONS`: A permission in the request does not exist. Create the resource and its
+  action first.
+- `UNSUPPORTED_ATTRIBUTE_TYPE`: A condition uses an attribute whose type this kind of condition
+  set does not support.
+- `MISSING_RESOURCE_ATTRIBUTE`: A condition uses an attribute that the resource does not have.
+- `MISMATCH_ATTRIBUTES_TYPES`: Two attributes that a condition compares do not have the same type,
+  or a relationship tuple connects objects of different tenants.
+- `INVALID_POLICY_REPO_STATUS`: The policy repository cannot be activated in the status that it
+  has.
+- `INVALID_SMTP_CONFIGURATION`: Permit could not send an email with the settings of your email
+  provider.
+- `MISMATCH_RESOURCE_INSTANCES_TENANTS`: The request names another tenant than that of the
+  resource instance, or names none where a new resource instance needs one.
+- `PAGINATION_SIZE_OVERREACHED`: There are more results than the API returns for one query. Use
+  filters, or a shorter time.
+- `MISMATCH_RELATION_TYPE`: The subject or the object of a relationship tuple does not have the
+  resource type that the relation connects.
+- `CONCURRENT_OPERATION_DISALLOWED`: The same operation is still running. Wait until it has ended,
+  and try again.
+- `UNAUTHORIZED`: The request has no valid API key.
+- `CONDITION_SET_OVER_DEPTH`: With this change, the conditions of a set would be nested too deeply
+  for the PDP. Nothing was changed.
+- `POLICY_GUARD_PROTECTED`: A policy guard protects the environment from this change. An admin of
+  the organization can take the project out of the scope of the guard.
+- `KEY_SCOPE`: The API key has no access to the environment: it is for another project or
+  organization, or its access level is too low.
+- `NOT_PROVISIONED`: Nexus PDP is not active for the environment. The support of Permit can
+  activate it.
+- `POLICY_BUILD_NOT_RECORDED`: The environment exists, but no build of its policy is recorded yet.
+
+A reply can have a value that is newer than this list.
 """.
 -type api_error_code() :: binary().
 
@@ -290,13 +326,16 @@ Sent by `permitio_api_keys:create/2`.
 
 - `access_level`: If you leave it out, the key gets `admin` access. The API uses `"admin"` if it
   is left out.
-- `environment_id`
-- `name`
+- `environment_id`: The ID of the environment. A key for one environment needs it. Leave it out
+  for a key for a project or an organization.
+- `name`: A text by which you recognize the key. If you leave it out, the API makes one.
 - `object_type`: If you leave it out, the key is for one environment, and needs the ID of the
   project and of the environment. The API uses `"env"` if it is left out.
-- `organization_id`
+- `organization_id`: The ID of the organization that the key belongs to. A key for a project or an
+  environment needs it too.
 - `owner_type`: If you leave it out, it is `member`. The API uses `"member"` if it is left out.
-- `project_id`
+- `project_id`: The ID of the project. A key for a project or an environment needs it. Leave it
+  out for a key for the whole organization.
 """.
 -type api_key_create() :: #{
     access_level => member_access_level(),
@@ -311,15 +350,24 @@ Sent by `permitio_api_keys:create/2`.
 -doc """
 Sent by `permitio_api_keys:list/2`.
 
-One of `org`, `project`, `env`. A reply can have a value that is newer than this list.
+- `org`: The whole organization, with all its projects and environments.
+- `project`: One project, with all its environments.
+- `env`: One environment, and none of the others in its project.
+
+A reply can have a value that is newer than this list.
 """.
 -type api_key_object_type() :: binary().
 
 -doc """
 A part of `t:permitio_models:api_key_create/0` or `t:permitio_models:api_key_read/0`.
 
-One of `pdp_config`, `member`, `elements`, `nats_pdp_config`. A reply can have a value that is
-newer than this list.
+- `pdp_config`: A PDP uses the key, which belongs to its configuration.
+- `member`: A member of the organization uses the key, or your own code. Only this type can be
+  created with `permitio_api_keys:create/2`.
+- `elements`: Permit Elements uses the key.
+- `nats_pdp_config`: The Nexus PDP of the environment uses the key.
+
+A reply can have a value that is newer than this list.
 """.
 -type api_key_owner_type() :: binary().
 
@@ -327,19 +375,26 @@ newer than this list.
 Returned by `permitio_api_keys:create/2`, `permitio_api_keys:get/2`,
 `permitio_api_keys:get_environment_key/3` and 2 more.
 
-- `access_level`
-- `created_at`
-- `environment`
-- `environment_id`
-- `id`
-- `last_used_at`
-- `name`
-- `object_type`
-- `organization_id`
-- `owner_type`
-- `project`
-- `project_id`
-- `secret`
+- `access_level`: What the key may do in the organization, the project or the environment that it
+  is for.
+- `created_at`: Date and time when the key was created.
+- `environment`: The environment that the key is for, as an object. Null if the key is not for one
+  environment, or if the reply does not have the object.
+- `environment_id`: The ID of the environment that the key is for. Null for a key for a project or
+  an organization.
+- `id`: The ID of the key, which `permitio_api_keys:get/2` and `permitio_api_keys:delete/2` take.
+  It is not the secret.
+- `last_used_at`: Date and time when the key was last used. Null if no use is recorded.
+- `name`: The text by which you recognize the key. It can be null.
+- `object_type`: Whether the key is for an organization, a project or an environment.
+- `organization_id`: The ID of the organization that the key belongs to.
+- `owner_type`: What uses the key, such as a member or a PDP.
+- `project`: The project of the key, as an object. Null for a key for the whole organization, or
+  if the reply does not have the object.
+- `project_id`: The ID of the project that the key is for, or of the project of its environment.
+  Null for a key for the whole organization.
+- `secret`: The API key itself, which a client or a PDP sends to log in. Null in the results of
+  `permitio_api_keys:list/2`.
 """.
 -type api_key_read() :: #{
     access_level := member_access_level(),
@@ -364,7 +419,7 @@ A part of `t:permitio_models:resource_create/0`, `t:permitio_models:resource_rep
 - `description`: optional description string explaining what data this attribute will store.
   `null` clears it.
 - `type`: The type of the attribute, we currently support: `bool`, `number` (ints, floats), `time`
-  (a timestamp), `string`, and `json`.
+  (a timestamp), `string`, `array`, `json`, `object`, and `object_array` (a list of objects).
 """.
 -type attribute_block_editable() :: #{
     description => binary() | null,
@@ -376,9 +431,9 @@ A part of `t:permitio_models:resource_read/0`.
 
 - `description`: optional description string explaining what data this attribute will store.
 - `id`: Unique id of the attribute.
-- `key`: action key.
+- `key`: The key of the attribute.
 - `type`: The type of the attribute, we currently support: `bool`, `number` (ints, floats), `time`
-  (a timestamp), `string`, and `json`.
+  (a timestamp), `string`, `array`, `json`, `object`, and `object_array` (a list of objects).
 """.
 -type attribute_block_read() :: #{
     description := binary() | null,
@@ -392,19 +447,27 @@ A part of `t:permitio_models:attribute_block_editable/0`,
 `t:permitio_models:attribute_block_read/0`, `t:permitio_models:audit_log_resource_attribute/0` and
 3 more.
 
-One of `bool`, `number`, `string`, `time`, `array`, `json`, `object`, `object_array`. A reply can
-have a value that is newer than this list.
+- `bool`: `true` or `false`.
+- `number`: A number, with or without a fraction.
+- `string`: A text.
+- `time`: A point in time.
+- `array`: A list of values.
+- `json`: Any JSON value.
+- `object`: A JSON object.
+- `object_array`: A list of JSON objects.
+
+A reply can have a value that is newer than this list.
 """.
 -type attribute_type() :: binary().
 
 -doc """
 A part of `t:permitio_models:audit_log_objects/0`.
 
-- `created_at`
-- `id`
-- `key`
-- `name`
-- `updated_at`
+- `created_at`: Date and time when the action was created.
+- `id`: The ID of the action.
+- `key`: The key of the action, such as `read`.
+- `name`: The name of the action, for people to read. It can be null.
+- `updated_at`: Date and time when the action was last changed.
 """.
 -type audit_log_action() :: #{
     created_at := binary(),
@@ -417,25 +480,31 @@ A part of `t:permitio_models:audit_log_objects/0`.
 -doc """
 Returned by `permitio_audit_logs:get/2`.
 
-- `action`
-- `context`
-- `decision`
-- `environment_id`
-- `id`
-- `input`
+- `action`: The key of the action, such as `read`. Null if the query does not name one.
+- `context`: The context that the query was sent with.
+- `decision`: `true` if the PDP allowed the action, `false` if it denied it. Null if the query has
+  no such answer, such as one for a list of permissions.
+- `environment_id`: The ID of the environment that the PDP decided for.
+- `id`: The ID of the audit log, which `permitio_audit_logs:get/2` takes.
+- `input`: The query as the PDP got it, such as the user, the action and the resource of a check.
 - `objects`: The API no longer fills them, so in a new audit log each of them is null.
-- `organization_id`
-- `pdp_config_id`
-- `project_id`
-- `query`
-- `raw_data`
-- `resource_type`
-- `result`
-- `tenant`
-- `timestamp`
-- `user_email`
-- `user_key`
-- `user_name`
+- `organization_id`: The ID of the organization that the environment belongs to.
+- `pdp_config_id`: The ID of the configuration of the PDP that decided, as in `id` of
+  `t:permitio_models:pdp_config_read/0`. Null if it is not known.
+- `project_id`: The ID of the project that the environment belongs to.
+- `query`: What the PDP asked its policy, such as `permit/root` for a check.
+- `raw_data`: The decision log as the engine of the PDP wrote it. Its `engine` names the engine,
+  such as `OPA`.
+- `resource_type`: The key of the resource type, such as `document`. Null if the query does not
+  name one.
+- `result`: The whole answer of the PDP. Its form depends on the query.
+- `tenant`: The key of the tenant that the PDP decided in. Null if the query does not name one.
+- `timestamp`: Date and time when the PDP decided.
+- `user_email`: The email of the user, from the query or from what the PDP knows. Null if neither
+  has one.
+- `user_key`: The key of the user that the query is about. Null if it does not name one.
+- `user_name`: The first and last name of the user in one text, from the query or from what the
+  PDP knows. Null if neither has one.
 """.
 -type audit_log_detailed_read() :: #{
     action := binary() | null,
@@ -462,14 +531,15 @@ Returned by `permitio_audit_logs:get/2`.
 -doc """
 A part of `t:permitio_models:audit_log_detailed_read/0`.
 
-- `action_object`
-- `environment_object`
-- `organization_object`
-- `pdp_config_object`
-- `project_object`
-- `resource_type_object`
-- `tenant_object`
-- `user_object`
+- `action_object`: The action that the PDP decided about. Null in a new audit log.
+- `environment_object`: The environment that the PDP decided for. Null in a new audit log.
+- `organization_object`: The organization that the environment belongs to. Null in a new audit
+  log.
+- `pdp_config_object`: The configuration of the PDP that decided. Null in a new audit log.
+- `project_object`: The project that the environment belongs to. Null in a new audit log.
+- `resource_type_object`: The resource type that the PDP decided about. Null in a new audit log.
+- `tenant_object`: The tenant that the PDP decided in. Null in a new audit log.
+- `user_object`: The user that the PDP decided about. Null in a new audit log.
 """.
 -type audit_log_objects() :: #{
     action_object := audit_log_action() | null,
@@ -485,31 +555,43 @@ A part of `t:permitio_models:audit_log_detailed_read/0`.
 -doc """
 Sent by `permitio_audit_logs:list/2`.
 
-One of `check`, `get_user_permissions`, `get_authorized_users`, `none`. A reply can have a value
-that is newer than this list.
+- `check`: Permission checks, one at a time or in bulk. The API lists these if the filter is left
+  out.
+- `get_user_permissions`: Queries for the permissions of a user, as
+  `permitio:get_user_permissions/2` sends them.
+- `get_authorized_users`: Queries for the users who may do an action, as
+  `permitio:get_authorized_users/3` sends them.
+- `none`: Queries of every type.
+
+A reply can have a value that is newer than this list.
 """.
 -type audit_log_query_type() :: binary().
 
 -doc """
 Returned by `permitio_audit_logs:list/2`.
 
-- `action`
-- `context`
-- `decision`
-- `environment_id`
-- `id`
-- `input`
-- `organization_id`
-- `pdp_config_id`
-- `project_id`
-- `query`
-- `resource_type`
-- `result`
-- `tenant`
-- `timestamp`
-- `user_email`
-- `user_key`
-- `user_name`
+- `action`: The key of the action, such as `read`. Null if the query does not name one.
+- `context`: The context that the query was sent with.
+- `decision`: `true` if the PDP allowed the action, `false` if it denied it. Null if the query has
+  no such answer, such as one for a list of permissions.
+- `environment_id`: The ID of the environment that the PDP decided for.
+- `id`: The ID of the audit log, which `permitio_audit_logs:get/2` takes.
+- `input`: The query as the PDP got it, such as the user, the action and the resource of a check.
+- `organization_id`: The ID of the organization that the environment belongs to.
+- `pdp_config_id`: The ID of the configuration of the PDP that decided, as in `id` of
+  `t:permitio_models:pdp_config_read/0`. Null if it is not known.
+- `project_id`: The ID of the project that the environment belongs to.
+- `query`: What the PDP asked its policy, such as `permit/root` for a check.
+- `resource_type`: The key of the resource type, such as `document`. Null if the query does not
+  name one.
+- `result`: The whole answer of the PDP. Its form depends on the query.
+- `tenant`: The key of the tenant that the PDP decided in. Null if the query does not name one.
+- `timestamp`: Date and time when the PDP decided.
+- `user_email`: The email of the user, from the query or from what the PDP knows. Null if neither
+  has one.
+- `user_key`: The key of the user that the query is about. Null if it does not name one.
+- `user_name`: The first and last name of the user in one text, from the query or from what the
+  PDP knows. Null if neither has one.
 """.
 -type audit_log_read() :: #{
     action := binary() | null,
@@ -534,12 +616,12 @@ Returned by `permitio_audit_logs:list/2`.
 -doc """
 A part of `t:permitio_models:audit_log_objects/0`.
 
-- `attributes`
-- `created_at`
-- `id`
-- `key`
-- `name`
-- `updated_at`
+- `attributes`: The attributes that the resource type defines, each with its type. It can be null.
+- `created_at`: Date and time when the resource type was created.
+- `id`: The ID of the resource type.
+- `key`: The key of the resource type, such as `document`.
+- `name`: The name of the resource type, for people to read. It can be null.
+- `updated_at`: Date and time when the resource type was last changed.
 """.
 -type audit_log_resource() :: #{
     attributes := [audit_log_resource_attribute()] | null,
@@ -553,8 +635,8 @@ A part of `t:permitio_models:audit_log_objects/0`.
 -doc """
 A part of `t:permitio_models:audit_log_resource/0`.
 
-- `key`
-- `type`
+- `key`: The key of the attribute, such as `department`.
+- `type`: Which kind of value the attribute holds.
 """.
 -type audit_log_resource_attribute() :: #{
     key := binary(),
@@ -564,12 +646,12 @@ A part of `t:permitio_models:audit_log_resource/0`.
 -doc """
 A part of `t:permitio_models:audit_log_objects/0`.
 
-- `attributes`
-- `created_at`
-- `id`
-- `key`
-- `name`
-- `updated_at`
+- `attributes`: The attributes of the tenant, by name. It can be null.
+- `created_at`: Date and time when the tenant was created.
+- `id`: The ID of the tenant.
+- `key`: The key of the tenant.
+- `name`: The name of the tenant, for people to read. It can be null.
+- `updated_at`: Date and time when the tenant was last changed.
 """.
 -type audit_log_tenant() :: #{
     attributes := permitio:hidden(#{binary() => json()}) | null,
@@ -583,15 +665,15 @@ A part of `t:permitio_models:audit_log_objects/0`.
 -doc """
 A part of `t:permitio_models:audit_log_objects/0`.
 
-- `assigned_roles`
-- `attributes`
-- `created_at`
-- `email`
-- `first_name`
-- `id`
-- `key`
-- `last_name`
-- `updated_at`
+- `assigned_roles`: The keys of the roles that the user has. It can be null.
+- `attributes`: The attributes of the user, by name. It can be null.
+- `created_at`: Date and time when the user was created.
+- `email`: The email of the user. Null if Permit does not have one.
+- `first_name`: The first name of the user. Null if Permit does not have one.
+- `id`: The ID of the user.
+- `key`: The key of the user.
+- `last_name`: The last name of the user. Null if Permit does not have one.
+- `updated_at`: Date and time when the user was last changed.
 """.
 -type audit_log_user() :: #{
     assigned_roles := [binary()] | null,
@@ -609,14 +691,19 @@ A part of `t:permitio_models:audit_log_objects/0`.
 A part of `t:permitio_models:proxy_config_create/0`, `t:permitio_models:proxy_config_read/0` or
 `t:permitio_models:proxy_config_update/0`.
 
-One of `Bearer`, `Basic`, `Headers`. A reply can have a value that is newer than this list.
+- `Bearer`: The secret is a token, sent as a bearer token in the `Authorization` header.
+- `Basic`: The secret is a user name and a password, sent with HTTP basic authentication.
+- `Headers`: The secret is an object of header names and values, which are added to the request.
+
+A reply can have a value that is newer than this list.
 """.
 -type auth_mechanism() :: binary().
 
 -doc """
 Returned by `permitio_role_assignments:bulk_assign/2`.
 
-- `assignments_created`
+- `assignments_created`: How many role assignments are new. One that existed already does not
+  count, nor does one that an earlier attempt of the same call created.
 """.
 -type bulk_role_assignment_report() :: #{
     assignments_created := integer()
@@ -625,7 +712,8 @@ Returned by `permitio_role_assignments:bulk_assign/2`.
 -doc """
 Returned by `permitio_role_assignments:bulk_unassign/2`.
 
-- `assignments_removed`
+- `assignments_removed`: How many role assignments were removed. One that did not exist does not
+  count, nor does one that an earlier attempt of the same call removed.
 """.
 -type bulk_role_unassignment_report() :: #{
     assignments_removed := integer()
@@ -685,7 +773,8 @@ Returned by `permitio_condition_sets:ancestors/2`, `permitio_condition_sets:crea
 - `render_issue`: Set when the policy of this version of the condition set cannot be generated.
   Until it is fixed, PDPs keep the policy they last received for the set, if any; a set that was
   never applied has none. Null when there is no known issue.
-- `resource`
+- `resource`: The resource of a resource set, as an object. Null for a user set, or if the reply
+  does not have the object.
 - `resource_id`: For ResourceSets, the id of the base resource.
 - `type`: the type of the set: UserSet or ResourceSet.
 - `updated_at`: Date and time when the condition set was last updated/modified (ISO_8601 format).
@@ -806,7 +895,10 @@ Sent by `permitio_condition_set_rules:delete/2`.
 -doc """
 Sent by `permitio_condition_sets:list/2`.
 
-One of `userset`, `resourceset`. A reply can have a value that is newer than this list.
+- `userset`: The users whose attributes match the conditions.
+- `resourceset`: The objects of one resource type whose attributes match the conditions.
+
+A reply can have a value that is newer than this list.
 """.
 -type condition_set_type() :: binary().
 
@@ -833,10 +925,10 @@ Sent by `permitio_condition_sets:update/3`.
 -doc """
 A part of `t:permitio_models:resource_role_create/0`, `t:permitio_models:resource_role_update/0`,
 `t:permitio_models:role_block_editable/0` and 3 more. For a role that exists, the API keeps the
-part that this leaves out. `users_with_role` replaces the list of rules. To change the settings of
-a rule that the role already has, remove the rule with one call, and add it with the new settings
-in the next. The `settings` of `t:permitio_models:derived_role_block_edit/0` of this block counts
-for all rules of the role.
+part that this leaves out. `users_with_role` of `t:permitio_models:derived_role_block_edit/0`
+replaces the list of rules. To change the settings of a rule that the role already has, remove the
+rule with one call, and add it with the new settings in the next. The `settings` of
+`t:permitio_models:derived_role_block_edit/0` of this block counts for all rules of the role.
 
 - `users_with_role`: the rules of the derived role.
 - `settings`: the settings of the derived role.
@@ -867,7 +959,8 @@ Sent by `permitio_resource_roles:create_role_derivation/4`.
 - `on_resource`: the resource key that needs to exist on the related role (from the relation).
 - `role`: the role key that needs to exist on the related resource (from the relation).
 - `settings`: `permitio_resource_roles:create_role_derivation/4` does not keep these settings.
-  Give them with the rule in the `granted_to` of a role, as
+  Give them with the rule in `granted_to` of `t:permitio_models:resource_role_create/0` or
+  `granted_to` of `t:permitio_models:resource_role_update/0`, as
   `t:permitio_models:derived_role_block_edit/0` says.
 
   the settings of the derived role rule.
@@ -934,7 +1027,8 @@ Early access: it can change, also in a minor release.
 
   Obj with levels as keys and role ids as values.
 - `settings`: Obj with the options of the elements interface, e.g: primary color.
-- `webhook`
+- `webhook`: What Permit calls with the events of the component. If you leave it out, Permit calls
+  nothing.
 """.
 -type elements_config_create() :: #{
     elements_type := elements_type(),
@@ -958,7 +1052,7 @@ Early access: it can change, also in a minor release.
   you set.
 - `environment_id`: Unique id of the environment that the elements_config belongs to.
 - `id`: Unique id of the elements_config.
-- `is_active`
+- `is_active`: `false` until a user loads the component for the first time.
 - `key`: A URL-friendly name of the elements_config (i.e: slug). You will be able to query later
   using this key instead of the id (UUID) of the elements_config.
 - `name`: The name of the elements_config.
@@ -968,7 +1062,8 @@ Early access: it can change, also in a minor release.
 - `settings`: Obj with the options of the elements interface, e.g: primary color.
 - `updated_at`: Date and time when the elements_config was last updated/modified (ISO_8601
   format).
-- `webhook`
+- `webhook`: What Permit calls with the events of the component. Null if there is no webhook. It
+  never has the bearer token.
 """.
 -type elements_config_read() :: #{
     created_at := binary(),
@@ -1002,7 +1097,8 @@ Early access: it can change, also in a minor release.
 
   Obj with levels as keys and role ids as values.
 - `settings`: Obj with the options of the elements interface, e.g: primary color.
-- `webhook`
+- `webhook`: Replaces the URL and the bearer token of the webhook together. If you leave it out,
+  the webhook stays as it is.
 """.
 -type elements_config_update() :: #{
     elements_type => elements_type(),
@@ -1018,13 +1114,17 @@ Returned by `permitio_elements:login_as/3`.
 
 - `elements_token`: Pass it as `elements_token` to the other methods of `elements`, which then act
   as this user.
-- `error`
-- `error_code`
-- `extra`
-- `redirect_url`
-- `token`: The token in `redirect_url`. It works once and for a short time: the browser that opens
-  the URL gets a session cookie for it. The methods of `elements` do not take it, see
-  `elements_token` of `t:permitio_models:elements_login/0`.
+- `error`: Why the API refused the login, in words. Null if the login worked.
+- `error_code`: Why the API refused the login, as an HTTP status: 404 if there is no such user or
+  tenant, or the user is not in the tenant, and 403 if the API key may not log users in. Null if
+  the login worked.
+- `extra`: More about the error, such as which user or tenant was not found. Null if the login
+  worked.
+- `redirect_url`: The URL that completes the login when the browser of the user opens it. If the
+  API refused the login, it leads to a page that shows the error.
+- `token`: The token in `redirect_url` of `t:permitio_models:elements_login/0`. It works once and
+  for a short time: the browser that opens the URL gets a session cookie for it. The methods of
+  `elements` do not take it, see `elements_token` of `t:permitio_models:elements_login/0`.
 """.
 -type elements_login() :: #{
     elements_token := permitio:hidden(binary()) | null,
@@ -1039,8 +1139,13 @@ Returned by `permitio_elements:login_as/3`.
 A part of `t:permitio_models:elements_config_create/0`, `t:permitio_models:elements_config_read/0`
 or `t:permitio_models:elements_config_update/0`.
 
-One of `user_management`, `audit_log`, `approval_flow`, `operation_approval`,
-`approval_management`. A reply can have a value that is newer than this list.
+- `user_management`: Shows the users of a tenant, and changes their roles.
+- `audit_log`: Shows the audit log of a tenant.
+- `approval_flow`: Users ask for a role with it, which makes an access request.
+- `operation_approval`: Users ask with it for the approval of one operation.
+- `approval_management`: Reviewers approve or deny the operation approvals of users with it.
+
+A reply can have a value that is newer than this list.
 """.
 -type elements_type() :: binary().
 
@@ -1072,7 +1177,11 @@ Sent by `permitio_environments:copy/4` or `permitio_environments:start_copy/4`.
 -doc """
 A part of `t:permitio_models:environment_copy/0`.
 
-One of `fail`, `overwrite`. A reply can have a value that is newer than this list.
+- `fail`: The copy fails if the target environment already has one of the objects.
+- `overwrite`: An object of the source environment replaces the one that the target environment
+  has.
+
+A reply can have a value that is newer than this list.
 """.
 -type environment_copy_conflict_strategy() :: binary().
 
@@ -1187,13 +1296,14 @@ Returned by `permitio_environments:copy/4`, `permitio_environments:create/3`,
 -doc """
 A part of `t:permitio_models:environment_with_statistics/0`.
 
-- `has_decision_logs`
-- `mau`
-- `policies`
-- `resources`
-- `roles`
-- `tenants`
-- `users`
+- `has_decision_logs`: Whether the environment has decision logs. It is also `false` if the API
+  key may not read them.
+- `mau`: How many users were active in the current calendar month.
+- `policies`: How many actions the resources have, all counted together.
+- `resources`: How many resources there are, without the built-in ones.
+- `roles`: How many roles there are, without the built-in one.
+- `tenants`: How many tenants there are.
+- `users`: How many users there are, active or not.
 """.
 -type environment_statistics() :: #{
     has_decision_logs := boolean(),
@@ -1241,10 +1351,10 @@ Returned by `permitio_environments:stats/3`.
   this key instead of the id (UUID) of the environment.
 - `name`: The name of the environment.
 - `organization_id`: Unique id of the organization that the environment belongs to.
-- `pdp_configs`
+- `pdp_configs`: The configurations of the PDPs of the environment, without their API keys.
 - `project_id`: Unique id of the project that the environment belongs to.
 - `settings`: the settings for this environment.
-- `stats`
+- `stats`: The numbers of the environment, such as those of its users and roles.
 - `updated_at`: Date and time when the environment was last updated/modified (ISO_8601 format).
 """.
 -type environment_with_statistics() :: #{
@@ -1268,12 +1378,13 @@ Returned by `permitio_environments:stats/3`.
 A part of `t:permitio_models:task_result_environment_read/0` or
 `t:permitio_models:task_result_policy_guard_scope_read/0`.
 
-- `additional_info`
-- `error_code`
-- `id`
-- `message`
-- `support_link`
-- `title`
+- `additional_info`: More about the error, such as the fields that exist already. Its form depends
+  on the error, and it can be null.
+- `error_code`: The kind of the error. Use it in your code, and not the text of `message`.
+- `id`: The ID of this one error. Give it to the support of Permit when you ask about it.
+- `message`: What went wrong, for people to read. It can be empty.
+- `support_link`: The URL of a page where you get help. It can be null.
+- `title`: The error in a few words.
 """.
 -type error_details() :: #{
     additional_info := permitio:hidden(json()) | null,
@@ -1362,9 +1473,9 @@ Returned by `permitio_groups:list_roles/2`.
 
 Early access: it can change, also in a minor release.
 
-- `key`
-- `resource`
-- `resource_instance`
+- `key`: The key of the role, such as `editor`.
+- `resource`: The resource type of the object that the role is on.
+- `resource_instance`: The object that the role is on.
 """.
 -type group_role_read() :: #{
     key := binary(),
@@ -1377,8 +1488,8 @@ A part of `t:permitio_models:group_role_read/0`.
 
 Early access: it can change, also in a minor release.
 
-- `id`
-- `key`
+- `id`: The ID of the resource type or of the object.
+- `key`: The key alone: `document` for a resource type, or `budget` for an object.
 """.
 -type group_role_resource() :: #{
     id := binary(),
@@ -1390,8 +1501,8 @@ Returned by `permitio_groups:list_users/2`.
 
 Early access: it can change, also in a minor release.
 
-- `id`
-- `key`
+- `id`: The ID of the user.
+- `key`: The key of the user, which `permitio_users:get/2` takes.
 """.
 -type group_user_read() :: #{
     id := binary(),
@@ -1462,11 +1573,15 @@ In a reply too, a field with `=>` is not in the map if it has no value.
   'https://session.firebase.google.com/&lt;project-id&gt;') and `audience` '&lt;project-id&gt;'. A
   value left unset is taken from the token itself, so it checks nothing. An update whose `jwks`
   omits it keeps the stored value; send null to clear it. `null` clears it.
-- `jwks`: ...
+- `jwks`: The public keys of your identity provider. They are used only without a `url` of
+  `t:permitio_models:jwks_config/0`, and stay the same when your provider changes its keys. A
+  config needs one of the two.
 - `ttl`: If you leave it out, it is 600, also in an update.
 
   JWKS cache TTL (in seconds). `null` clears it.
-- `url`: ...
+- `url`: An `https` URL that returns the public keys of your identity provider, as an object with
+  `keys`. With a URL, the keys in `jwks` of `t:permitio_models:jwks_config/0` are not used. A
+  config needs one of the two.
 - `user_key_claim`: The claim of an Elements user JWT whose value is the Permit user key; unset
   means 'sub'. Elements login and invite approval read the user key from this claim only: a
   request's own `user_key_claim` is accepted only when omitted, 'sub', or equal to this one, and
@@ -1522,8 +1637,15 @@ In a reply too, a field with `=>` is not in the map if it has no value.
 -doc """
 A part of `t:permitio_models:mapping_rule/0` or `t:permitio_models:mapping_rule_update/0`.
 
-One of `get`, `post`, `put`, `patch`, `delete`, `head`, `options`. A reply can have a value that
-is newer than this list.
+- `get`: `GET` requests.
+- `post`: `POST` requests.
+- `put`: `PUT` requests.
+- `patch`: `PATCH` requests.
+- `delete`: `DELETE` requests.
+- `head`: `HEAD` requests.
+- `options`: `OPTIONS` requests.
+
+A reply can have a value that is newer than this list.
 """.
 -type mapping_rule_http_method() :: binary().
 
@@ -1556,22 +1678,33 @@ A part of `t:permitio_models:proxy_config_update/0`.
 -doc """
 A value of `url_type`.
 
-One of `regex`. A reply can have a value that is newer than this list.
+- `regex`: The URL of the rule is a regular expression, which has to match from the start of the
+  URL. End it with `$` to match the whole URL.
+
+A reply can have a value that is newer than this list.
 """.
 -type mapping_rule_url_type() :: binary().
 
 -doc """
 A part of `t:permitio_models:api_key_create/0` or `t:permitio_models:api_key_read/0`.
 
-One of `admin`, `write`, `read`, `no_access`. A reply can have a value that is newer than this
-list.
+- `admin`: Also gives access to others and takes it away, such as with members and API keys.
+- `write`: Reads, creates, changes and deletes, but does not give access to others.
+- `read`: Only reads.
+- `no_access`: No access at all.
+
+A reply can have a value that is newer than this list.
 """.
 -type member_access_level() :: binary().
 
 -doc """
 Sent by `permitio_role_assignments:bulk_assign/2`.
 
-One of `fail`, `ignore`, `create`. A reply can have a value that is newer than this list.
+- `fail`: The call fails if a user does not exist, and assigns nothing.
+- `ignore`: Skips the assignments whose user does not exist.
+- `create`: Creates the users that do not exist, and assigns the roles to them.
+
+A reply can have a value that is newer than this list.
 """.
 -type missing_user_policy() :: binary().
 
@@ -1634,7 +1767,7 @@ Early access: it can change, also in a minor release.
 - `reviewer_comment`: comment provided by the reviewer_user_id.
 - `reviewer_user_id`: Optional id of the user who review the operation approval.
 - `status`: current status of the operation approval.
-- `type`
+- `type`: Always `operation_approval`: a user asks for the approval of one operation.
 - `updated_at`: Date and time when the operation approval was last updated/modified (ISO_8601
   format).
 """.
@@ -1679,7 +1812,7 @@ Early access: it can change, also in a minor release.
 - `reviewer_comment`: comment provided by the reviewer_user_id.
 - `reviewer_user_id`: Optional id of the user who review the operation approval.
 - `status`: current status of the operation approval.
-- `type`
+- `type`: Always `operation_approval`: a user asks for the approval of one operation.
 - `updated_at`: Date and time when the operation approval was last updated/modified (ISO_8601
   format).
 """.
@@ -1734,10 +1867,11 @@ Returned by `permitio_pdps:list/1`. It does not have the API key of the PDP.
 
 - `debug_audit_logs`: Whether debug audit logs are enabled or not.
 - `environment_id`: Unique id of the environment that the pdp_config belongs to.
-- `id`
+- `id`: The ID of the configuration, which `permitio_pdps:refresh_pdp/3` takes.
 - `min_pdp_version`: The minimum image version of PDP that can connect to this config.
-- `name`
-- `num_shards`
+- `name`: The name of the configuration, for people to read. It can be null.
+- `num_shards`: Into how many shards the data of the PDP is split, at least 2. Null if it is not
+  split.
 - `organization_id`: Unique id of the organization that the pdp_config belongs to.
 - `project_id`: Unique id of the project that the pdp_config belongs to.
 """.
@@ -1755,10 +1889,9 @@ Returned by `permitio_pdps:list/1`. It does not have the API key of the PDP.
 -doc """
 Sent by `permitio_pdps:refresh/2` or `permitio_pdps:refresh_pdp/3`.
 
-- `reason`: Optional human-readable reason for the refresh, propagated to the OPAL DataUpdate and
-  visible in PDP/OPAL logs.
-- `shard_id`: For sharded PDPs, target only this shard. When omitted, the refresh targets the
-  PDP's main topic (all shards).
+- `reason`: An optional reason for the refresh, for people to read. The logs of the PDP show it.
+- `shard_id`: The shard to refresh, for a PDP whose data is split into shards. Without it, all
+  shards are refreshed.
 """.
 -type pdp_data_refresh_request() :: #{
     reason => binary(),
@@ -1769,14 +1902,8 @@ Sent by `permitio_pdps:refresh/2` or `permitio_pdps:refresh_pdp/3`.
 Returned by `permitio_pdps:refresh/2` or `permitio_pdps:refresh_pdp/3`.
 
 - `pdp_ids`: The ids of the PDP configurations that were targeted by this refresh.
-- `update_id`: The id of this refresh. It is injected as the X-Permit-Update-Id header on every
-  entry for correlation, and is the OPAL DataUpdate id of a refresh of one PDP. A refresh of
-  several PDPs is published as one DataUpdate per PDP, each with only that PDP's entry and an id
-  of its own (in OPAL logs and the relay's tracked messages), derived from this id and the PDP's
-  topic; the backend's 'Manual data refresh ... goes out as one update per PDP' log lines list
-  each PDP's update id. Because the refresh is a full-data reload (dst_path=""), the PDP confirms
-  it by advancing PDPInstance.current_data_date once the new bundle is fetched and saved
-  (most_recent_data_fetch_id is only set for scoped/delta updates).
+- `update_id`: The ID of this refresh. A refresh of several PDPs sends an update with an ID of its
+  own to each one.
 """.
 -type pdp_data_refresh_response() :: #{
     pdp_ids := [binary()],
@@ -1788,10 +1915,10 @@ A part of `t:permitio_models:elements_config_read/0`.
 
 Early access: it can change, also in a minor release.
 
-- `id`: Unique id of the elements_config.
-- `key`: A URL-friendly name of the elements_config (i.e: slug). You will be able to query later
-  using this key instead of the id (UUID) of the elements_config.
-- `name`
+- `id`: Unique id of the role.
+- `key`: A URL-friendly name of the role (i.e: slug). You will be able to query later using this
+  key instead of the id (UUID) of the role.
+- `name`: The name of the role that has the level.
 - `resource_id`: Unique id of the resource.
 """.
 -type permission_level_role_read() :: #{
@@ -1869,10 +1996,10 @@ Returned by `permitio_policy_guards:list_rules/2`.
 Early access: it can change, also in a minor release.
 
 - `action_key`: The key of the action.
-- `id`: Unique id of the ScopeConfig.
+- `id`: Unique id of the policy guard rule.
 - `is_allowed`: If True, the permission will be allowed for the role in the policy guard across
   all projectswithin the policy scope, and the permission will be locked from further editing.
-- `organization_id`: Unique id of the organization that the ScopeConfig belongs to.
+- `organization_id`: Unique id of the organization that the policy guard rule belongs to.
 - `resource_key`: The key of the resource.
 - `resource_set`: The resource set that the permission will be applied to.
 - `role_key`: The key of the role.
@@ -1922,7 +2049,7 @@ A part of `t:permitio_models:policy_guard_scope_read/0`.
 
 Early access: it can change, also in a minor release.
 
-- `project_id`: Unique id of the project that the ScopeConfig belongs to.
+- `project_id`: Unique id of the project that the policy guard scope is assigned to.
 """.
 -type policy_guard_scope_detail() :: #{
     project_id := binary()
@@ -1945,9 +2072,9 @@ Returned by `permitio_policy_guards:create_scope/2`, `permitio_policy_guards:get
 
 Early access: it can change, also in a minor release.
 
-- `id`: Unique id of the ScopeConfig.
+- `id`: Unique id of the policy guard scope.
 - `key`: The unique key of the policy guard scope.
-- `organization_id`: Unique id of the organization that the ScopeConfig belongs to.
+- `organization_id`: Unique id of the organization that the policy guard scope belongs to.
 - `policy_guard_scope_details`: list of projects that this policy guard is assigned to.
 """.
 -type policy_guard_scope_read() :: #{
@@ -2340,8 +2467,12 @@ A part of `t:permitio_models:resource_instance_detailed_read/0`.
 -doc """
 A part of `t:permitio_models:condition_set_render_issue_read/0`.
 
-One of `opa_check`, `unreadable`, `portability`, `too_large`. A reply can have a value that is
-newer than this list.
+- `opa_check`: OPA, the policy engine, refuses the policy that the conditions give.
+- `unreadable`: Permit cannot read the stored conditions of the set or of one of its parents.
+- `portability`: The conditions give a policy that not every PDP can load.
+- `too_large`: The conditions of the set and of its parents are too large together.
+
+A reply can have a value that is newer than this list.
 """.
 -type render_issue_code() :: binary().
 
@@ -2349,8 +2480,12 @@ newer than this list.
 Sent by `permitio_access_requests:list/3`, `permitio_elements:list_access_requests/4` or
 `permitio_elements:list_operation_approvals/4`.
 
-One of `pending`, `approved`, `denied`, `canceled`. A reply can have a value that is newer than
-this list.
+- `pending`: Nobody has approved, denied or canceled the request yet.
+- `approved`: A reviewer approved the request. The user of an access request then has the role.
+- `denied`: A reviewer denied the request.
+- `canceled`: The user who made the request took it back.
+
+A reply can have a value that is newer than this list.
 """.
 -type request_status() :: binary().
 
@@ -2359,8 +2494,10 @@ A part of `t:permitio_models:access_request_list_item/0`,
 `t:permitio_models:access_request_read/0`, `t:permitio_models:operation_approval_list_item/0` and
 1 more.
 
-One of `access_request`, `operation_approval`. A reply can have a value that is newer than this
-list.
+- `access_request`: A user asks for a role.
+- `operation_approval`: A user asks for the approval of one operation.
+
+A reply can have a value that is newer than this list.
 """.
 -type request_type() :: binary().
 
@@ -2384,7 +2521,8 @@ Sent by `permitio_resource_actions:create/3`.
 -doc """
 Sent by `permitio_resource_action_groups:create/3`.
 
-- `actions`: The API uses `[]` if it is left out.
+- `actions`: The keys of the actions in the group, such as `read`. If you leave it out, the group
+  has none. The API uses `[]` if it is left out.
 - `attributes`: optional dictionary of key-value pairs that can be used to store arbitrary
   metadata about this action group. To filter a list by them, see
   `permitio_resource_action_groups:list/3`.
@@ -2406,7 +2544,7 @@ Sent by `permitio_resource_action_groups:create/3`.
 Returned by `permitio_resource_action_groups:create/3`, `permitio_resource_action_groups:get/3`,
 `permitio_resource_action_groups:list/3` and 1 more.
 
-- `actions`
+- `actions`: The keys of the actions in the group, such as `read`.
 - `attributes`: optional dictionary of key-value pairs that can be used to store arbitrary
   metadata about this action group. To filter a list by them, see
   `permitio_resource_action_groups:list/3`.
@@ -2441,7 +2579,8 @@ Returned by `permitio_resource_action_groups:create/3`, `permitio_resource_actio
 -doc """
 Sent by `permitio_resource_action_groups:update/4`.
 
-- `actions`
+- `actions`: The keys of all actions that the group is to have, such as `read`. If you leave it
+  out, the actions stay as they are. An empty list removes all of them.
 - `attributes`: optional dictionary of key-value pairs that can be used to store arbitrary
   metadata about this action group. To filter a list by them, see
   `permitio_resource_action_groups:list/3`. `null` clears it.
@@ -2513,7 +2652,7 @@ Sent by `permitio_resource_attributes:create/3` or `permitio_user_attributes:cre
 - `key`: A URL-friendly name of the attribute (i.e: slug). You will be able to query later using
   this key instead of the id (UUID) of the attribute.
 - `type`: The type of the attribute, we currently support: `bool`, `number` (ints, floats), `time`
-  (a timestamp), `string`, and `json`.
+  (a timestamp), `string`, `array`, `json`, `object`, and `object_array` (a list of objects).
 """.
 -type resource_attribute_create() :: #{
     description => binary(),
@@ -2538,7 +2677,7 @@ Returned by `permitio_resource_attributes:create/3`, `permitio_resource_attribut
 - `resource_key`: A URL-friendly name of the resource (i.e: slug). You will be able to query later
   using this key instead of the id (UUID) of the resource.
 - `type`: The type of the attribute, we currently support: `bool`, `number` (ints, floats), `time`
-  (a timestamp), `string`, and `json`.
+  (a timestamp), `string`, `array`, `json`, `object`, and `object_array` (a list of objects).
 - `updated_at`: Date and time when the attribute was last updated/modified (ISO_8601 format).
 """.
 -type resource_attribute_read() :: #{
@@ -2562,7 +2701,7 @@ Sent by `permitio_resource_attributes:update/4` or `permitio_user_attributes:upd
 - `description`: An optional longer description of what this attribute represents in your system.
   `null` clears it.
 - `type`: The type of the attribute, we currently support: `bool`, `number` (ints, floats), `time`
-  (a timestamp), `string`, and `json`.
+  (a timestamp), `string`, `array`, `json`, `object`, and `object_array` (a list of objects).
 """.
 -type resource_attribute_update() :: #{
     description => binary() | null,
@@ -2574,8 +2713,8 @@ Sent by `permitio_resources:create/2`.
 
 - `actions`: Each entry has the key of an action, such as `read`, and its definition.
 
-  A actions definition block, typically contained within a resource type definition block. The
-  actions represents the ways you can interact with a protected resource.
+  An actions definition block, typically contained within a resource type definition block. The
+  actions represent the ways you can interact with a protected resource.
 - `attributes`: Attributes that each resource of this type defines, and can be used in your ABAC
   policies.
 - `description`: An optional longer description of what this resource represents in your system.
@@ -2737,9 +2876,10 @@ Sent by `permitio_resource_instances:update/3`.
 Returned by `permitio_resources:create/2`, `permitio_resources:get/2`, `permitio_resources:list/2`
 and 2 more.
 
-- `action_groups`
-- `actions`: A actions definition block, typically contained within a resource type definition
-  block. The actions represents the ways you can interact with a protected resource.
+- `action_groups`: The key of each action group of the resource, with the keys of its actions.
+  Empty if there is no group.
+- `actions`: An actions definition block, typically contained within a resource type definition
+  block. The actions represent the ways you can interact with a protected resource.
 - `attributes`: Attributes that each resource of this type defines, and can be used in your ABAC
   policies.
 - `created_at`: Date and time when the resource was created (ISO_8601 format).
@@ -2785,8 +2925,8 @@ Sent by `permitio_resources:replace/3`.
 
 - `actions`: Each entry has the key of an action, such as `read`, and its definition.
 
-  A actions definition block, typically contained within a resource type definition block. The
-  actions represents the ways you can interact with a protected resource.
+  An actions definition block, typically contained within a resource type definition block. The
+  actions represent the ways you can interact with a protected resource.
 - `attributes`: Attributes that each resource of this type defines, and can be used in your ABAC
   policies.
 - `description`: An optional longer description of what this resource represents in your system.
@@ -2822,7 +2962,8 @@ Sent by `permitio_resource_roles:create/3`.
   permissions are granted to it.
 - `extended_roles`: list of role keys that define what roles this role extends. In other words:
   this role will automatically inherit all the permissions of the given roles in this list.
-- `granted_to`: Derived role that inherit will be applied on this role.
+- `granted_to`: The rules that give this role to users who have another role on a related resource
+  instance.
 - `key`: A URL-friendly name of the role (i.e: slug). You will be able to query later using this
   key instead of the id (UUID) of the role.
 - `name`: The name of the role.
@@ -2851,7 +2992,8 @@ Returned by `permitio_resource_roles:ancestors/3`, `permitio_resource_roles:assi
 - `environment_id`: Unique id of the environment that the role belongs to.
 - `extended_roles`: list of role keys that define what roles this role extends. In other words:
   this role will automatically inherit all the permissions of the given roles in this list.
-- `granted_to`: Derived role that inherit will be applied on this role.
+- `granted_to`: The rules that give this role to users who have another role on a related resource
+  instance.
 - `id`: Unique id of the role.
 - `key`: A URL-friendly name of the role (i.e: slug). You will be able to query later using this
   key instead of the id (UUID) of the role.
@@ -2891,7 +3033,8 @@ Sent by `permitio_resource_roles:update/4`.
   permissions are granted to it. `null` clears it.
 - `extended_roles`: list of role keys that define what roles this role extends. In other words:
   this role will automatically inherit all the permissions of the given roles in this list.
-- `granted_to`: Derived role that inherit will be applied on this role. `null` clears it.
+- `granted_to`: The rules that give this role to users who have another role on a related resource
+  instance. `null` clears it.
 - `name`: The name of the role.
 - `permissions`: list of action keys and action group keys that define what actions this resource
   role is permitted to do.
@@ -2910,8 +3053,8 @@ Sent by `permitio_resources:update/3`.
 
 - `actions`: Each entry has the key of an action, such as `read`, and its definition.
 
-  A actions definition block, typically contained within a resource type definition block. The
-  actions represents the ways you can interact with a protected resource.
+  An actions definition block, typically contained within a resource type definition block. The
+  actions represent the ways you can interact with a protected resource.
 - `attributes`: Attributes that each resource of this type defines, and can be used in your ABAC
   policies.
 - `description`: An optional longer description of what this resource represents in your system.
@@ -2942,7 +3085,7 @@ Sent by `permitio_resources:update/3`.
 Sent by `permitio_role_assignments:assign/2` or `permitio_role_assignments:bulk_assign/2`.
 
 - `resource_instance`: the resource instance the role is associated with (accepts either the
-  resource instance id or key using this format resource_type:resource_instance)The resource
+  resource instance id or key using this format resource_type:resource_instance). The resource
   instance will be implicitly created if the tenant parameter is specified and the resource
   instance does not exist.
 - `role`: the role that will be assigned (accepts either the role id or the role key).
@@ -2965,7 +3108,7 @@ Returned by `permitio_role_assignments:list_detailed/2`.
 - `id`: Unique id of the role assignment.
 - `organization_id`: Unique id of the organization that the role assignment belongs to.
 - `project_id`: Unique id of the project that the role assignment belongs to.
-- `resource_instance`
+- `resource_instance`: The object that the role is on. Null for a role in the tenant.
 - `role`: the role that is assigned.
 - `tenant`: the tenant the role is associated with.
 - `user`: the user the role is assigned to.
@@ -3036,10 +3179,10 @@ Sent by `permitio_role_assignments:bulk_unassign/2` or `permitio_role_assignment
 -doc """
 A part of `t:permitio_models:role_assignment_detailed_read/0`.
 
-- `attributes`
-- `id`
-- `key`
-- `resource`
+- `attributes`: The attributes of the object, by name.
+- `id`: The ID of the resource instance.
+- `key`: The key of the object without its type, such as `budget`.
+- `resource`: The key of the resource type of the object, such as `document`.
 """.
 -type role_assignment_resource_instance() :: #{
     attributes := permitio:hidden(#{binary() => json()}),
@@ -3051,10 +3194,11 @@ A part of `t:permitio_models:role_assignment_detailed_read/0`.
 -doc """
 A part of `t:permitio_models:role_assignment_detailed_read/0`.
 
-- `id`
-- `key`
-- `name`
-- `permissions`
+- `id`: The ID of the role.
+- `key`: The key of the role, such as `editor`.
+- `name`: The name of the role, for people to read.
+- `permissions`: What the role allows, each with its resource, such as `document:read`. It can be
+  null.
 """.
 -type role_assignment_role() :: #{
     id := binary(),
@@ -3066,10 +3210,10 @@ A part of `t:permitio_models:role_assignment_detailed_read/0`.
 -doc """
 A part of `t:permitio_models:role_assignment_detailed_read/0`.
 
-- `attributes`
-- `id`
-- `key`
-- `name`
+- `attributes`: The attributes of the tenant, by name.
+- `id`: The ID of the tenant.
+- `key`: The key of the tenant, which `permitio_tenants:get/2` takes.
+- `name`: The name of the tenant, for people to read.
 """.
 -type role_assignment_tenant() :: #{
     attributes := permitio:hidden(#{binary() => json()}),
@@ -3081,12 +3225,12 @@ A part of `t:permitio_models:role_assignment_detailed_read/0`.
 -doc """
 A part of `t:permitio_models:role_assignment_detailed_read/0`.
 
-- `attributes`
-- `email`
-- `first_name`
-- `id`
-- `key`
-- `last_name`
+- `attributes`: The attributes of the user, by name.
+- `email`: The email of the user. Null if Permit does not have one.
+- `first_name`: The first name of the user. Null if Permit does not have one.
+- `id`: The ID of the user.
+- `key`: The key of the user, which `permitio_users:get/2` takes.
+- `last_name`: The last name of the user. Null if Permit does not have one.
 """.
 -type role_assignment_user() :: #{
     attributes := permitio:hidden(#{binary() => json()}),
@@ -3107,7 +3251,8 @@ A part of `t:permitio_models:resource_create/0`, `t:permitio_models:resource_rep
   permissions are granted to it. `null` clears it.
 - `extended_roles`: list of role keys that define what roles this role extends. In other words:
   this role will automatically inherit all the permissions of the given roles in this list.
-- `granted_to`: Derived role that inherit will be applied on this role. `null` clears it.
+- `granted_to`: The rules that give this role to users who have another role on a related resource
+  instance. `null` clears it.
 - `name`: The name of the role.
 - `permissions`: list of action keys and action group keys that define what actions this role is
   permitted to do.
@@ -3130,7 +3275,8 @@ Sent by `permitio_roles:create/2`.
   permissions are granted to it.
 - `extended_roles`: list of role keys that define what roles this role extends. In other words:
   this role will automatically inherit all the permissions of the given roles in this list.
-- `granted_to`: Derived role that inherit will be applied on this role.
+- `granted_to`: The rules that give this role to users who have another role on a related resource
+  instance.
 - `key`: A URL-friendly name of the role (i.e: slug). You will be able to query later using this
   key instead of the id (UUID) of the role.
 - `name`: The name of the role.
@@ -3158,7 +3304,8 @@ Sent by `permitio_roles:bulk_replace/2`.
   permissions are granted to it.
 - `extended_roles`: list of role keys that define what roles this role extends. In other words:
   this role will automatically inherit all the permissions of the given roles in this list.
-- `granted_to`: Derived role that inherit will be applied on this role.
+- `granted_to`: The rules that give this role to users who have another role on a related resource
+  instance.
 - `key`: A URL-friendly name of the Role (i.e: slug). You will be able to query later using this
   key instead of the id (UUID) of the Role.
 - `name`: The name of the role.
@@ -3181,8 +3328,10 @@ Sent by `permitio_roles:bulk_replace/2`.
 -doc """
 Returned by `permitio_roles:bulk_replace/2`.
 
-- `created`
-- `updated`
+- `created`: The keys of the roles that are new: `editor` for a role in the tenants, and
+  `document#editor` for a role of a resource.
+- `updated`: The keys of the roles that existed already and were replaced, in the same form as in
+  `created` of `t:permitio_models:role_create_bulk_operation_result/0`.
 """.
 -type role_create_bulk_operation_result() :: #{
     created := [binary()],
@@ -3212,8 +3361,8 @@ Returned by `permitio_roles:ancestors/2`, `permitio_roles:assign_permissions/3`,
 - `environment_id`: Unique id of the environment that the role belongs to.
 - `extended_roles`: list of role keys that define what roles this role extends. In other words:
   this role will automatically inherit all the permissions of the given roles in this list.
-- `granted_to`: A derived role definition block, typically contained within a role definition. The
-  derived role is a role that is derived from the role definition.
+- `granted_to`: The rules that give this role to users who have another role on a related resource
+  instance.
 - `id`: Unique id of the role.
 - `key`: A URL-friendly name of the role (i.e: slug). You will be able to query later using this
   key instead of the id (UUID) of the role.
@@ -3250,7 +3399,8 @@ Sent by `permitio_roles:update/3`.
   permissions are granted to it. `null` clears it.
 - `extended_roles`: list of role keys that define what roles this role extends. In other words:
   this role will automatically inherit all the permissions of the given roles in this list.
-- `granted_to`: Derived role that inherit will be applied on this role. `null` clears it.
+- `granted_to`: The rules that give this role to users who have another role on a related resource
+  instance. `null` clears it.
 - `name`: The name of the role.
 - `permissions`: Write each permission with its resource, such as `document:read`. The API refuses
   a key without one, such as `read`.
@@ -3269,8 +3419,12 @@ Sent by `permitio_roles:update/3`.
 -doc """
 Sent by `permitio_users:list/2`.
 
-One of `startswith`, `endswith`, `contains`. A reply can have a value that is newer than this
-list.
+- `startswith`: The value starts with the searched text.
+- `endswith`: The value ends with the searched text.
+- `contains`: The searched text is anywhere in the value. The API uses this if the operator is
+  left out.
+
+A reply can have a value that is newer than this list.
 """.
 -type search_operator() :: binary().
 
@@ -3311,8 +3465,12 @@ Early access: it can change, also in a minor release.
 A part of `t:permitio_models:task_result_environment_read/0` or
 `t:permitio_models:task_result_policy_guard_scope_read/0`.
 
-One of `processing`, `success`, `failure`, `cancelled`. A reply can have a value that is newer
-than this list.
+- `processing`: The task waits or runs. Ask again later.
+- `success`: The task is done, and `result` has what it made.
+- `failure`: The task failed. `error` says why.
+- `cancelled`: The task was stopped before its end.
+
+A reply can have a value that is newer than this list.
 """.
 -type task_status() :: binary().
 
@@ -3425,9 +3583,9 @@ Sent by `permitio_tenants:add_user/3`, `permitio_users:bulk_create/2`,
 -doc """
 A part of `t:permitio_models:user_read/0`.
 
-- `resource_instance_roles`: Empty, also for a user who has such roles, unless a list of users
-  asks for them with `include_resource_instance_roles`. `permitio_role_assignments:list/2` with
-  the user as the filter returns all roles of a user.
+- `resource_instance_roles`: Empty, also for a user who has such roles, unless you ask
+  `permitio_users:list/2` or `permitio_tenants:list_tenant_users/3` for them.
+  `permitio_role_assignments:list/2` with the user as the filter returns all roles of a user.
 - `roles`: List of roles assigned to the user in that tenant.
 - `status`: Whether the user has signed in or not.
 - `tenant`: The tenant key which the user is associated with.
@@ -3526,7 +3684,11 @@ Returned by `permitio_user_invites:create/2`, `permitio_user_invites:get/2`,
 A part of `t:permitio_models:user_invite_create/0`, `t:permitio_models:user_invite_read/0` or
 `t:permitio_models:user_invite_update/0`.
 
-One of `pending`, `approved`. A reply can have a value that is newer than this list.
+- `pending`: The invite was not approved yet.
+- `approved`: The invite was approved. Creating an invite with this status does not create the
+  user: use `permitio_user_invites:approve/3`.
+
+A reply can have a value that is newer than this list.
 """.
 -type user_invite_status() :: binary().
 
@@ -3560,7 +3722,9 @@ Sent by `permitio_user_invites:update/3`.
 Returned by `permitio_tenants:add_user/3`, `permitio_tenants:list_tenant_users/3`,
 `permitio_user_invites:approve/3` and 5 more.
 
-- `associated_tenants`
+- `associated_tenants`: The tenants of the user, also those where the user has no role, each with
+  the roles in it. In the results of `permitio_tenants:list_tenant_users/3`, it is that tenant
+  alone.
 - `attributes`: Arbitrary user attributes that will be used to enforce attribute-based access
   control policies.
 - `created_at`: Date and time when the user was created (ISO_8601 format).
@@ -3620,7 +3784,7 @@ A part of `t:permitio_models:user_read/0`.
 Sent by `permitio_users:assign_role/3`.
 
 - `resource_instance`: the resource instance the role is associated with (accepts either the
-  resource instance id or key using this format resource_type:resource_instance)The resource
+  resource instance id or key using this format resource_type:resource_instance). The resource
   instance will be implicitly created if the tenant parameter is specified and the resource
   instance does not exist.
 - `role`: the role that will be assigned (accepts either the role id or the role key).
@@ -3651,7 +3815,11 @@ Sent by `permitio_users:unassign_role/3`.
 -doc """
 A part of `t:permitio_models:user_in_tenant/0`.
 
-One of `active`, `pending`. A reply can have a value that is newer than this list.
+- `active`: The user has signed in.
+- `pending`: The user has not signed in yet. A user who is added to a tenant starts with this
+  status.
+
+A reply can have a value that is newer than this list.
 """.
 -type user_status() :: binary().
 
@@ -3695,7 +3863,7 @@ Early access: it can change, also in a minor release.
 - `id`: Unique id of the webhook.
 - `organization_id`: Unique id of the organization that the webhook belongs to.
 - `project_id`: Unique id of the project that the webhook belongs to.
-- `type`
+- `type`: What the webhook is for. It is `elements` for the webhook of an Elements configuration.
 - `updated_at`: Date and time when the webhook was last updated/modified (ISO_8601 format).
 - `url`: The url to POST the webhook to.
 """.
@@ -3713,7 +3881,10 @@ Early access: it can change, also in a minor release.
 -doc """
 A part of `t:permitio_models:webhook_read/0`.
 
-One of `elements`, `pdp_sync_error`. A reply can have a value that is newer than this list.
+- `elements`: Permit calls it with the events of a component of Permit Elements.
+- `pdp_sync_error`: An older type, for errors in the sync of a PDP. A new webhook cannot have it.
+
+A reply can have a value that is newer than this list.
 """.
 -type webhook_type() :: binary().
 
