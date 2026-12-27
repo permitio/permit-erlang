@@ -39,7 +39,7 @@
 %% What only the connections have to know.
 -type endpoints() :: #{api := permitio_http:endpoint(), pdp := permitio_http:endpoint()}.
 
--define(VERSION, ~"1.0.0-rc.1").
+-define(VERSION, ~"1.0.0").
 %% 30 days. The VM cannot wait longer than 49 days in one `receive`.
 -define(LONGEST_TIME, 2592000000).
 -define(LONGEST_BACKOFF, 3600000).
