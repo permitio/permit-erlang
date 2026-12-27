@@ -177,9 +177,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: bash .github/scripts/tag-release.sh
 
+  reference:
+    # The site shows the newest final version. The release is complete without it.
+    needs: tag
+    if: ${{ !contains(inputs.version, '-') }}
+    permissions:
+      attestations: read
+      contents: read
+      id-token: write
+      pages: write
+    # The relative reference always resolves to the caller's commit.
+    uses: ./.github/workflows/reference.yml # zizmor: ignore[self-repository]
+
   notify:
     name: Notify Slack
-    needs: [validate, package, publish, verify, tag]
+    needs: [validate, package, publish, verify, tag, reference]
     if: ${{ always() && inputs.publish }}
     runs-on: ubuntu-24.04
     timeout-minutes: 5
@@ -213,7 +225,12 @@ jobs:
                   "title": "Install the published package",
                   "when-failed": "Look at [Hex](https://hex.pm/packages/permitio) before anyone uses this version."
                 },
-                { "job": "tag", "title": "Create the tag and the release" }
+                { "job": "tag", "title": "Create the tag and the release" },
+                {
+                  "job": "reference",
+                  "title": "Docs on GitHub Pages (final versions only)",
+                  "advisory": true
+                }
               ]
             }
       # The action did not start, so nothing was posted. See the last step of security.yml.

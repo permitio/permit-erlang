@@ -397,8 +397,8 @@ interface Job {
   if?: string;
   environment?: string;
   permissions?: Record<string, string>;
-  'timeout-minutes': number;
-  steps: {
+  'timeout-minutes'?: number;
+  steps?: {
     uses?: string;
     run?: string;
     with?: Record<string, string>;
@@ -432,13 +432,14 @@ test('only a person starts a release, and it is a rehearsal unless they say so',
     } else if (name !== 'publish') {
       // Without always() or a like function, a job is skipped with the one that it needs.
       assert.ok(before(name).includes('publish'), name);
-      assert.equal(job.if, undefined, name);
+      const final = name === 'reference' ? "${{ !contains(inputs.version, '-') }}" : undefined;
+      assert.equal(job.if, final, name);
     }
   }
 });
 
 test('only the approved job can publish, and it checks the approval first', () => {
-  for (const [name, { environment, permissions, steps }] of Object.entries(jobs)) {
+  for (const [name, { environment, permissions, steps = [] }] of Object.entries(jobs)) {
     const publishes = steps.some(({ run }) => run?.includes('publish-package.sh'));
     assert.equal(publishes, name === 'publish', name);
     // Hex trusts a token of this environment only.
@@ -457,7 +458,7 @@ test('only the approved job can publish, and it checks the approval first', () =
 });
 
 test('a version that nobody approves fails the job, so that it can run again', () => {
-  const { 'timeout-minutes': limit, steps } = jobs['publish'] ?? assert.fail();
+  const { 'timeout-minutes': limit = 0, steps = [] } = jobs['publish'] ?? assert.fail();
   const wait = steps.find(({ run }) => run?.includes('publish-package.sh'))?.['timeout-minutes'];
   // PUBLISHING.md says how long the job waits. Its own limit would cancel it.
   assert.equal(wait, 180);

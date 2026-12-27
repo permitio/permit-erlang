@@ -2,7 +2,7 @@
 
 The package is `permitio` on [Hex][hex], and its docs are on <https://permitio.hexdocs.pm>. The
 [release workflow](.github/workflows/release.yml) publishes both. A push, a merge and a pull request
-publish nothing.
+publish nothing. The package belongs to the organization `permitio` on Hex, and not to a person.
 
 Hex trusts this workflow without a token of ours ([Workload Identity][identity]). Two approvals come before each
 version: one on GitHub, before the workflow can ask Hex, and one on hex.pm, before the version is
@@ -53,8 +53,9 @@ gh workflow run release.yml --repo permitio/permit-erlang --ref main -f version=
    approve it.
 3. The log of the job `publish` shows the address of the version on hex.pm and the SHA-256 of the
    package. Compare it with the one in the summary of the run, and approve the version there. You
-   need to be an owner of the package, with two-factor authentication. The job waits three hours, and
-   Hex keeps the version for [seven days][staged]. Reject it there if you do not want to release it.
+   need to be an administrator of the organization `permitio` on Hex, with two-factor
+   authentication. The job waits three hours, and Hex keeps the version for [seven days][staged].
+   Reject it there if you do not want to release it.
 
 | Job | What it does |
 | --- | --- |
@@ -64,10 +65,11 @@ gh workflow run release.yml --repo permitio/permit-erlang --ref main -f version=
 | `publish` | Repeats the checks, builds the package again, compares its SHA-256 with the tested one, and sends it to Hex with the tested docs. Then it waits for the approval on hex.pm |
 | `verify` | Installs the version from Hex in both projects, compares its SHA-256 and opens its docs |
 | `tag` | Signs where the package comes from, and creates the tag and the GitHub release with the notes and the package |
+| `reference` | Publishes the docs of a final version on [GitHub Pages](#the-docs-on-github-pages) too |
 | `notify` | Posts the result to Slack |
 
-The tag comes last, because the approval on hex.pm can be refused or expire. Until then, do not merge
-a change of `.github/workflows`, or you have to [create the release
+The tag comes after the approval on hex.pm, because that can be refused or expire. Until the tag is
+there, do not merge a change of `.github/workflows`, or you have to [create the release
 yourself](#create-the-release-yourself).
 
 ## If a release fails
@@ -79,11 +81,12 @@ replaces a package.
 | What failed | What to do |
 | --- | --- |
 | `publish`, before the approval on hex.pm | Repair what the log names, and run the failed jobs again. |
-| `publish`, because nobody approved in time | Hex keeps the version for seven days, and an owner can still approve it. To release it, run the failed jobs again. They send it once more, and it needs a new approval. After a late approval run them too, because `verify` and `tag` have not run. If you do not want to release it, reject it on hex.pm. |
+| `publish`, because nobody approved in time | Hex keeps the version for seven days, and an administrator of the organization can still approve it. To release it, run the failed jobs again. They send it once more, and it needs a new approval. After a late approval run them too, because `verify` and `tag` have not run. If you do not want to release it, reject it on hex.pm. |
 | `publish`, because someone refused the version on hex.pm | Find the reason, and start a new run with a new commit. |
 | `verify` does not find the version or its docs | Look at the [package][hex]. If they are there, run the failed jobs again. |
 | `verify` finds another package | Do not announce the version. Find the reason, and release a new version. |
 | `tag` | The version is out and good. Run the failed jobs again. If a workflow on `main` has changed since the released commit, [create the release yourself](#create-the-release-yourself) first. |
+| `reference` | The version is out and good. Run the failed jobs again, or [publish the site again](#the-docs-on-github-pages). |
 
 ### Create the release yourself
 
@@ -125,43 +128,75 @@ rebar3 hex retire permitio 1.1.0 invalid --message "Use 1.1.1"
 
 The reason is `security` for a vulnerability. Publish a [security advisory][advisories] for it too.
 
+## The docs on GitHub Pages
+
+<https://permitio.github.io/permit-erlang/> has the same pages as <https://permitio.hexdocs.pm>, for
+the newest final version only. The [reference workflow](.github/workflows/reference.yml) builds them
+from the tag that GitHub marks as "Latest". To publish them again:
+
+```sh
+gh workflow run reference.yml --repo permitio/permit-erlang --ref main
+```
+
+`bash tools/docs.sh` builds the same pages in `doc`. `CI` runs it too.
+
 ## Maintainer setup
 
-An administrator of the repository and a future owner of the package do these steps once, in this
-order. `validate` stops until step 1 is done.
+These steps are done once, in this order. Steps 1 and 2 need an administrator of the repository. The
+others need the first administrator of the organization on Hex. `validate` stops until step 1 is
+done.
 
 1. **Environment `hex`.** In **Settings**, **Environments**, create `hex`:
    - Required reviewers: the team of the maintainers. Leave **Prevent self-review** off, because the
      team is small.
    - Turn **Allow administrators to bypass** off.
    - Deployment branches: **Selected branches**, with `main` only.
-2. **The first version.** Hex creates a package only for a person. Set the version `1.0.0-rc.1`,
-   merge it and rehearse it. Then publish it from a clean checkout of this commit, with OTP 28:
+2. **GitHub Pages.** In **Settings**, **Pages**, choose **GitHub Actions** as the source. Allow the
+   environment `github-pages` for `main` only. Then turn on immutable releases in the general
+   settings, because the site is built only from a release that GitHub signed. They count for later
+   releases only, so do this before 1.0.0.
+3. **Organization `permitio`.** [Create it][organizations] on Hex. It is free for public packages.
+   Add a second person with the role `admin`, so that the package never depends on one account. Both
+   are named people with two-factor authentication. Then [require it][tfa] for all members, on the
+   page **Members** of the organization.
+4. **The first version.** A workflow cannot publish the first version of a public package, so a
+   person does it with their own account. Set the version `1.0.0-rc.1`, merge it and rehearse it.
+   Then publish it from a clean checkout of this commit, with OTP 28:
 
    ```sh
    rebar3 hex user auth
    rebar3 hex publish --dry-run
    rebar3 hex publish
-   rebar3 hex user deauth
    ```
 
-   The account belongs to a named person and has two-factor authentication. Afterwards create the
-   tag:
+   Afterwards create the tag:
 
    ```sh
    gh release create 1.0.0-rc.1 --repo permitio/permit-erlang --target <commit> --prerelease \
      --title 1.0.0-rc.1 --notes "The first release candidate."
    ```
 
-3. **Second owner.** Add one, so that the package never depends on one account:
-   `rebar3 hex owner add permitio <user name on Hex> --level full`.
-4. **Workload Identity.** On the page of the package, open **Settings**, **Workload identities**, and
-   add one with the repository owner `permitio`, the repository `permit-erlang`, the workflow
-   `release.yml` and the environment `hex`. Only a full owner with two-factor authentication can do
-   this. A transfer of the package removes the entry.
-5. **Approval on hex.pm.** Check that [staged publishing][staged] is on for the package, as it is for
-   each new one. Without it, a version is there for everyone as soon as the workflow sends it.
-6. **1.0.0.** Set the version `1.0.0`, merge it, rehearse it and release it with the workflow.
+5. **Transfer.** Give the package to the organization, with the same account. The first `permitio`
+   is the package, and the second one the organization:
+
+   ```sh
+   rebar3 hex owner transfer permitio permitio
+   rebar3 hex owner list permitio
+   rebar3 hex user deauth
+   ```
+
+   Now the list has only the organization, and its administrators manage the package. **Transfer
+   ownership** in **Settings**, **Owners** on the page of the package does the same. A transfer
+   removes the workload identities of the package, so do it before the next step.
+6. **Workload Identity.** In the dashboard of the organization, open **Workload identities**, and
+   [add one][identity] with the role `write`, for the public package `permitio` and no private
+   packages. It has the repository owner `permitio`, the repository `permit-erlang`, the workflow
+   `release.yml` and the environment `hex`. This needs the role `admin` and two-factor
+   authentication.
+7. **Approval on hex.pm.** Check in **Settings**, **Staged publishing** of the package that
+   [staged publishing][staged] is on, as it is for each new public package. Without it, a version is
+   there for everyone as soon as the workflow sends it.
+8. **1.0.0.** Set the version `1.0.0`, merge it, rehearse it and release it with the workflow.
 
 The rule for `main` requires the check `CI`, the last job of the [CI
 workflow](.github/workflows/ci.yml), which waits for the others. A new job needs no change of the
@@ -170,4 +205,6 @@ rule.
 [advisories]: https://github.com/permitio/permit-erlang/security/advisories
 [hex]: https://hex.pm/packages/permitio
 [identity]: https://hex.pm/docs/workload-identity
+[organizations]: https://hex.pm/dashboard/orgs
 [staged]: https://hex.pm/docs/publish#staged-publishing
+[tfa]: https://hex.pm/docs/organization-tfa
